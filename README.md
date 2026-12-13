@@ -2,7 +2,7 @@
 
 [Abrir el misal en el móvil](https://aguillenpeche.github.io/MisalRomanoMovil/)
 
-Edición móvil basada en [MisalRomano](https://github.com/Aguillenpeche/MisalRomano/tree/fa13f6dec4c07aee4deeb26e0e74b930bdf5905f), de Antonio Guillén Peche · Godworker. Conserva la portada, las tipografías Inter y Cardo, los tres fondos, los menús y la división silábica de la edición original. El bloque litúrgico incluye el Ordinario, los 93 prefacios y las 10 plegarias eucarísticas de esa edición.
+Edición móvil basada en [MisalRomano](https://github.com/Aguillenpeche/MisalRomano/tree/fa13f6dec4c07aee4deeb26e0e74b930bdf5905f), de Antonio Guillén Peche · Godworker. La interfaz y los textos usan Manrope, la misma fuente de Cesta Clara. Cardo se reserva para los signos litúrgicos. Se mantienen los tres fondos y la división silábica de la edición original. El bloque litúrgico incluye el Ordinario, los 93 prefacios y las 10 plegarias eucarísticas de esa edición.
 
 ## Instalación
 
@@ -13,7 +13,7 @@ Abre el icono por primera vez con conexión. En **⋯ → Instalación y uso sin
 ## Uso
 
 - Las cuatro pestañas siguen siendo **Misa**, **Lecturas**, **Prefacios** y **Plegarias**. Al volver desde un texto, la app recuerda la posición en la página anterior.
-- Pulsa la fecha para consultar el calendario. Aparecen las lecturas guardadas en el teléfono y se indica si falta alguna fecha.
+- En la portada, pulsa la fecha para consultar el calendario o la cinta para abrir los marcadores. Los accesos **Lecturas de hoy** y **Preparar** abren las lecturas y la preparación de la Misa. Aparecen las lecturas guardadas en el teléfono y se indica si falta alguna fecha.
 - En **Aa** puedes elegir el tamaño, el fondo, la fuente de las lecturas, la alineación, el interlineado y la voz.
 - Abre **⋯** para buscar una frase sin necesidad de tildes, volver a la última lectura, utilizar marcadores o consultar el índice. **Preparar la Misa** permite seleccionar manualmente el prefacio y la plegaria del día.
 - El botón **En Misa** oculta las pestañas y solicita mantener encendida la pantalla. Se aparta al desplazarse hacia abajo. Toca el texto para que vuelva a aparecer. Las voces y el bloqueo de la pantalla dependen del teléfono y del navegador.
@@ -40,7 +40,7 @@ Los marcadores, los ajustes, la posición y las lecturas se guardan en el navega
 
 ## Código y pruebas
 
-El proyecto es estático y utiliza módulos JavaScript nativos. Los estilos originales están en `misal.css` y los ajustes de usabilidad en `movil.css`. La navegación está en `misal.js` y `rutas.js`. El módulo `movimiento.js` gestiona los desplazamientos y respeta el ajuste de reducción de movimiento del dispositivo. El tratamiento de las lecturas, el texto, la voz y la instalación se separa en `lecturas.js`, `texto.js`, `voz.js` e `instalacion.js`.
+El proyecto es estático y utiliza módulos JavaScript nativos. Los estilos generales están en `misal.css` y los ajustes de usabilidad en `movil.css`. La navegación está en `misal.js` y `rutas.js`. El módulo `movimiento.js` gestiona los desplazamientos y respeta el ajuste de reducción de movimiento del dispositivo. El tratamiento de las lecturas, el texto, la voz y la instalación se separa en `lecturas.js`, `texto.js`, `voz.js` e `instalacion.js`.
 
 Para desarrollar, sirve la raíz del proyecto mediante HTTPS o un servidor local. Para ejecutar las pruebas usa `node --test pruebas.mjs` con Node 24. Las pruebas incluyen una comparación de la huella SHA-256 del bloque litúrgico con la edición original, comprobaciones de enlaces, desplazamientos, fechas y fuentes, y una simulación sin red.
 

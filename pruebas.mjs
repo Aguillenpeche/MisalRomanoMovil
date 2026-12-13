@@ -28,8 +28,27 @@ test('El iPhone usa la barra de estado normal y la cabecera se pinta desde el in
     .map((m) => m[1])
     .join(' ');
   assert.match(barRules, /position:\s*fixed/);
-  assert.match(barRules, /background-color:\s*var\(--navy\)/);
+  assert.match(barRules, /background-color:\s*var\(--paper\)/);
   assert.doesNotMatch(barRules, /(?:filter|mask-image)\s*:/);
+});
+test('La portada ofrece la preparación, los marcadores y las lecturas con la fuente local', () => {
+  const portada = html.slice(
+    html.indexOf('id="p-index"'),
+    html.indexOf('id="p-prefacios"'),
+  );
+  for (const action of ['calendar', 'prepare', 'saved'])
+    assert(portada.includes('data-action="' + action + '"'));
+  assert.match(portada, /href="#lecturas"/);
+  assert.match(html, /rel="preload" href="manrope\.woff2"/);
+  assert.match(
+    file('misal.css').toString(),
+    /font-family:"Manrope";src:url\(manrope\.woff2\)/,
+  );
+  assert.doesNotMatch(
+    html,
+    /#creditos|id="p-creditos"|licencias\.txt|inter-.*?\.woff/,
+  );
+  assert(!Object.hasOwn(routeInfo, 'creditos'));
 });
 test('El bloque litúrgico coincide con MisalRomano en fa13f6d', () => {
   const chapter = html
@@ -165,7 +184,8 @@ test('Arranque sin red, módulos disponibles y aislamiento de las demás aplicac
         .matchAll(/from ['"](\.\/.+?\.js)['"]/g))
         assert(data.has(new URL(dep, base).href), dep);
   }
-  assert(data.has(base + 'misal.js'));
+  for (const asset of ['misal.js', 'manrope.woff2', 'signos.woff', 'caliz.svg'])
+    assert(data.has(base + asset), asset);
   for (const path of [
     'https://aguillenpeche.github.io/Cesta-compra/',
     'https://aguillenpeche.github.io/MisalRomano/lecturas.json',

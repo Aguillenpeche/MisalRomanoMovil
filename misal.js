@@ -76,7 +76,6 @@ const categories = {
   prefacios: 'Prefacios',
   plegarias: 'Plegarias eucarísticas',
   lecturas: 'Lecturas',
-  creditos: 'Créditos',
 };
 const title = (k) =>
   categories[k] ||
@@ -207,9 +206,9 @@ function setup() {
   shortcuts();
 }
 function home() {
-  $('.hero .lect small').textContent =
+  el('celebracion-hoy').textContent =
     preferred(today)?.titulo || 'Primera lectura, salmo y Evangelio';
-  el('fecha-inicio').textContent = formatDate(today, true);
+  $('#fecha-inicio span').textContent = formatDate(today, true);
   el('fecha-inicio').setAttribute(
     'aria-label',
     formatDate(today, true) + '. Abrir el calendario',
@@ -224,7 +223,11 @@ function apply() {
   root.style.setProperty('--fs', prefs.scale);
   root.style.setProperty('--tlh', prefs.line);
   $('meta[name=theme-color]').content =
-    prefs.theme === 'noche' ? '#0B1119' : '#13243A';
+    prefs.theme === 'noche'
+      ? '#0E151F'
+      : prefs.theme === 'claro'
+        ? '#FAF6EF'
+        : '#13243A';
   for (const b of $$('[data-f],[data-n],[data-j],[data-lf]', panel)) {
     const { f, n, j, lf } = b.dataset;
     const on =
@@ -457,7 +460,7 @@ function setFocus(on, announce = false) {
   b.setAttribute('aria-pressed', String(on));
   $('small', b).hidden = !on;
   b.setAttribute('aria-label', on ? 'Salir del modo En Misa' : 'En Misa');
-  b.hidden = !on && ['index', 'creditos'].includes(key);
+  b.hidden = !on && key === 'index';
   if (announce)
     notice(
       on
@@ -610,7 +613,6 @@ function atTop() {
 function updateBar() {
   frame = 0;
   if (!page) return;
-  body.classList.toggle('scrolled', scrollY > 150);
   const delta = scrollY - lastY;
   if (Math.abs(delta) > 6 || scrollY < 30) {
     const canHide =

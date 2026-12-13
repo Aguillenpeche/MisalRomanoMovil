@@ -1,10 +1,10 @@
+// Leccionario · © Conferencia Episcopal Española.
 import {
   escape,
   svg,
   tool,
   btn,
   formatDate,
-  fromDate,
   fullDate,
 } from './utilidades.js';
 // El repositorio original publica cada día una selección fechada.
@@ -143,8 +143,5 @@ export function dayMarkup({
         );
     html += '</section>';
   }
-  return (
-    html +
-    `<p class="lxs">Leccionario · © Conferencia Episcopal Española<br>${from} · ${fromDate(k).toLocaleDateString('es-ES')}</p>${refresh}`
-  );
+  return html + refresh;
 }

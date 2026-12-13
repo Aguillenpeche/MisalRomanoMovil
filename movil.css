@@ -1,4 +1,4 @@
-/* Ampliaciones sobre los estilos de la edición original. */
+/* Controles táctiles, cabeceras y adaptación a los márgenes de pantalla. */
 [hidden],
 #icons,
 #aviso:empty {
@@ -60,7 +60,7 @@ body {
   grid-template-columns:
     minmax(var(--lateral), 1fr) minmax(0, max-content)
     minmax(var(--lateral), 1fr);
-  padding-inline: max(6px, var(--side-safe));
+  padding-inline: max(8px, var(--side-safe), (100vw - 800px) / 2);
 }
 .bar .back {
   max-width: 100%;
@@ -131,7 +131,7 @@ body {
 }
 #fecha-inicio {
   min-height: 44px;
-  margin: -12px 0;
+  margin: -8px 0 4px;
 }
 .inst button {
   min-height: 44px;
@@ -141,7 +141,7 @@ body {
   max-height: calc(100dvh - var(--bar-height) - 24px - var(--bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
-  right: max(10px, var(--side-safe));
+  right: max(10px, var(--side-safe), (100vw - 800px) / 2);
   width: min(19rem, 100vw - 20px - 2 * var(--side-safe));
   padding: 16px;
 }
@@ -167,12 +167,12 @@ body {
 }
 .panel .avanzado span {
   font-size: 23px;
-  color: var(--gold);
+  color: var(--accent);
 }
 .panel .row:has([data-j]) {
   margin-bottom: 5px;
 }
-.pg :is(.tx, .vr, .note, .rub, .lxc, .psub, .t, .intro, .cred p, .pn, .lxh h1) {
+.pg :is(.tx, .vr, .note, .rub, .lxc, .psub, .t, .intro, .pn, .lxh h1) {
   overflow-wrap: anywhere;
 }
 
@@ -224,7 +224,7 @@ html:not(.azul):not(.noche) .enmisa:not([aria-pressed='true']) {
   height: 15px;
 }
 .dia-control .tool {
-  color: var(--gold);
+  color: var(--accent);
 }
 .lxr {
   display: flex;
@@ -256,11 +256,6 @@ html:not(.azul):not(.noche) .enmisa:not([aria-pressed='true']) {
     5px 0 0 rgba(226, 184, 102, 0.17);
 }
 .link,
-.cred a {
-  color: var(--red);
-  font-weight: 550;
-}
-
 #p-index .list .t {
   overflow-wrap: break-word;
 }
@@ -308,7 +303,7 @@ dialog::backdrop {
   text-align: center;
   text-wrap: balance;
   overflow-wrap: break-word;
-  font: 650 20px/1.22 var(--fd);
+  font: 800 20px/1.22 var(--fd);
   letter-spacing: var(--fdls);
 }
 .modal-header h2:before {
@@ -337,7 +332,7 @@ dialog::backdrop {
   text-align: left;
   justify-content: space-between;
   padding: 13px 0;
-  font: 500 16px/1.35 var(--fu);
+  font: 630 16px/1.35 var(--fu);
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
@@ -345,7 +340,7 @@ dialog::backdrop {
   justify-content: flex-start;
 }
 .modal-content .ico {
-  color: var(--gold);
+  color: var(--accent);
 }
 .modal-content .btn .ico {
   color: inherit;
@@ -388,7 +383,7 @@ dialog::backdrop {
   display: none;
 }
 #probar-voz {
-  color: var(--gold);
+  color: var(--accent);
   font-weight: 600;
 }
 .texto-voz {
@@ -455,12 +450,16 @@ dialog select {
 }
 .search-box .ico {
   position: absolute;
-  left: 13px;
-  top: 14px;
+  pointer-events: none;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--soft);
 }
 .search-box input {
-  padding-left: 42px;
+  -webkit-appearance: none;
+  appearance: none;
+  padding-left: 48px;
 }
 #results {
   max-height: 56vh;
@@ -544,8 +543,6 @@ dialog select {
 /* Ritmo y márgenes comunes en las páginas e índices del misal. */
 .pg:not(#p-index) > .lh,
 .pg > .intro,
-.cred,
-.cred .lh,
 nav.recog > .rnote,
 .mini.pfb .pinc {
   text-align: center;
@@ -564,17 +561,10 @@ nav.recog > .rnote,
 .recog .dch {
   line-height: 1.5;
 }
-.cred {
-  padding: 10px var(--inset) 22px;
-}
-.cred p + p {
-  margin-top: 0.7em;
-}
 .pg .ph .kk,
 .pg .ph .num,
 .label,
-.lxh .k,
-.hero .k {
+.lxh .k {
   line-height: 1.36;
   text-wrap: balance;
 }
@@ -589,7 +579,6 @@ nav.recog > .rnote,
 .pg .mk,
 .pg .postleg,
 .pg .t,
-.pg .lxs,
 .groups summary .t {
   overflow-wrap: break-word;
 }
@@ -600,8 +589,7 @@ p.tx.h4c,
 }
 nav.recog .q,
 nav.recog .dcl a,
-.groups summary .t,
-.hero .lect > span:nth-child(2) {
+.groups summary .t {
   min-width: 0;
   overflow-wrap: anywhere;
   line-height: 1.44;
@@ -746,7 +734,8 @@ nav.mini:not(.pfb) a {
   white-space: normal;
   text-wrap: balance;
   max-width: calc(100vw - 2 * var(--edge));
-  padding-block: 10px;
+  padding: 9px 15px;
+  border-radius: 24px;
 }
 nav.mini:not(.pfb) li {
   width: max-content;
@@ -835,10 +824,10 @@ nav.mini:not(.pfb) li {
 }
 @media (max-width: 365px) {
   .bar {
-    --lateral: 85px;
+    --lateral: 89px;
   }
   .acciones .opciones {
-    width: 40px;
+    width: 44px;
   }
   .bar .bt {
     font-size: 13px;
@@ -851,17 +840,6 @@ nav.mini:not(.pfb) li {
   }
   .pg .ph h1 {
     font-size: min(2.55rem, 9.2vw);
-  }
-  .hero .lect {
-    gap: 10px;
-    padding: 14px 12px;
-  }
-  .hero .lect .ic {
-    width: 36px;
-    height: 36px;
-  }
-  .hero .lect b {
-    font-size: 16px;
   }
   .pg nav.recog .dcg > .dcl,
   .pg nav.recog .dcg > .dch {
@@ -899,9 +877,6 @@ nav.mini:not(.pfb) li {
   }
 }
 @media (min-width: 700px) {
-  .hero .ttl {
-    font-size: min(3.4rem, 8vw);
-  }
   main {
     max-width: min(40rem, 820px);
   }
@@ -1016,5 +991,362 @@ nav.mini:not(.pfb) li {
     translate: none;
     transform: none;
     pointer-events: auto;
+  }
+}
+
+/* Cabecera opaca. Las zonas de toque miden al menos 44 px. */
+.bar .marca,
+.home .bar :is(.back, .bt) {
+  display: none;
+}
+.home .bar .marca {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  grid-column: 1 / 3;
+  font: 800 clamp(19px, 5.5vw, 25px) / 1.12 var(--fu);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+.marca strong {
+  color: var(--accent);
+  font-weight: inherit;
+}
+.bar .aa,
+.bar .opciones {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  font: 780 15px/1 var(--fu);
+  letter-spacing: -0.025em;
+}
+.bar .acciones button::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  z-index: -1;
+}
+.bar .acciones button:is([aria-expanded='true'], :active)::before {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.bar .acciones button:is([aria-expanded='true'], :active) {
+  color: var(--accent);
+}
+.tabs {
+  padding-inline: max(4px, var(--side-safe), (100vw - 760px) / 2);
+}
+.tabs a {
+  position: relative;
+  min-width: 0;
+}
+.tabs a.on::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  height: 3px;
+  width: min(46px, 78%);
+  border-radius: 0 0 4px 4px;
+  background: currentColor;
+}
+.tabs svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.85;
+}
+.tabs a.on svg {
+  stroke-width: 2.2;
+}
+
+/* Portada. El calendario, el texto y la ilustración ocupan celdas independientes. */
+body.home main {
+  --edge: max(var(--side-safe), clamp(14px, 4.1vw, 26px));
+  max-width: 852px;
+}
+.home .hero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  margin: clamp(16px, 4.6vw, 28px) 0 0;
+  padding: clamp(17px, 5vw, 28px);
+  border-radius: 23px;
+  background: var(--banner);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  isolation: isolate;
+}
+.hero #fecha-inicio {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font: 700 clamp(13px, 3.65vw, 15px) / 1.38 var(--fu);
+  color: var(--accent);
+  text-align: left;
+  letter-spacing: -0.01em;
+  gap: 7px;
+  border-radius: 6px;
+}
+#fecha-inicio .ico {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+#fecha-inicio .ico:last-child {
+  width: 15px;
+  height: 15px;
+}
+.hero .ttl {
+  font: 800 min(2.4rem, 9.2vw) / 1.06 var(--fd);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+#celebracion-hoy {
+  margin-top: 10px;
+  font: 550 clamp(14px, 0.95rem, 18px) / 1.43 var(--fu);
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+}
+.ilustracion {
+  display: block;
+  width: 106%;
+  max-width: 106%;
+  height: auto;
+  justify-self: start;
+  pointer-events: none;
+}
+.accesos {
+  display: flex;
+  gap: 10px;
+  grid-column: 1 / -1;
+  margin-top: 19px;
+  flex-wrap: wrap;
+}
+.accesos > * {
+  appearance: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 0 auto;
+  gap: 8px;
+  min-height: 49px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--ink);
+  font: 770 15px/1.26 var(--fu);
+  letter-spacing: -0.016em;
+  text-align: center;
+  transition:
+    background-color 0.18s,
+    transform 0.18s;
+}
+.accesos .ico {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+}
+.accesos .lect,
+html .modal-content .principal,
+html .pg .vgo {
+  color: var(--on-action);
+  background: var(--action);
+  box-shadow: 0 3px 4px #0f172a12;
+  border-color: transparent;
+}
+.accesos > :active {
+  transform: scale(0.98);
+}
+.cabecera-lista {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 15px 0 9px;
+}
+.cabecera-lista .lh {
+  margin: 0;
+  font: 800 clamp(20px, 1.31rem, 26px) / 1.27 var(--fd);
+  letter-spacing: -0.04em;
+  text-transform: none;
+  color: var(--ink);
+  text-align: left;
+}
+.cabecera-lista .tool,
+.inst button {
+  color: var(--accent);
+}
+.cabecera-lista .tool {
+  margin-right: -6px;
+}
+.inst button {
+  font-weight: 700;
+}
+.inst .ico {
+  width: 18px;
+}
+@media (min-width: 640px) {
+  .home .hero {
+    grid-template-columns: minmax(0, 1fr) 36%;
+    padding: 30px clamp(28px, 4vw, 44px);
+    border-radius: 26px;
+  }
+  .hero .ilustracion {
+    width: 100%;
+    max-height: 238px;
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
+  .hero #fecha-inicio,
+  .hero .accesos {
+    grid-column: 1;
+  }
+  .hero .ttl {
+    font-size: min(3.1rem, 6.3vw);
+  }
+  .hero .accesos {
+    justify-self: start;
+  }
+  .accesos > * {
+    padding-inline: clamp(12px, 1.9vw, 22px);
+    font-size: 16px;
+  }
+}
+@media (max-width: 374px) {
+  .home .bar .marca {
+    gap: 6px;
+    margin-left: 4px;
+  }
+  .marca svg {
+    width: 32px;
+  }
+  .accesos {
+    gap: 8px;
+  }
+  .accesos > * {
+    font-size: 14px;
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .accesos .ico {
+    width: 17px;
+  }
+}
+
+/* Índices y menús. Los signos de las respuestas siguen usando Cardo. */
+.list:not(.in),
+.groups,
+nav.recog,
+nav.mini.pfb,
+.lectp,
+.pn a,
+.panel {
+  border-radius: 19px;
+}
+.list .row {
+  min-height: 63px;
+  padding-block: 15px;
+}
+.row .t,
+.groups summary .t,
+.pn a {
+  font-weight: 720;
+  line-height: 1.34;
+  letter-spacing: -0.022em;
+}
+.row .n:not(:empty) {
+  display: grid;
+  place-items: center;
+  width: var(--number);
+  height: var(--number);
+  background: var(--red-bg);
+  border-radius: 11px;
+  font-size: clamp(15px, 1rem, 19px);
+  letter-spacing: -0.02em;
+}
+.row .n.x {
+  background: var(--tint);
+  color: var(--accent);
+}
+#p-index .row .n:not(:empty) {
+  align-self: flex-start;
+}
+#p-index .row .n.x {
+  align-self: center;
+}
+#p-index .row:not(.sub) .t {
+  font-size: min(1.09rem, 5.7vw);
+}
+#p-index .row.sub .t {
+  color: var(--ink2);
+}
+.list .row small {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+.groups summary .c {
+  font-weight: 750;
+  background: var(--tint);
+  color: var(--accent);
+}
+.panel .row button {
+  font-weight: 630;
+  letter-spacing: -0.012em;
+}
+.panel .row button.on {
+  font-weight: 790;
+  color: var(--accent);
+}
+.modal-header .tool {
+  border: 1px solid var(--line);
+}
+.modal-content .indice-link > .ico:first-child {
+  width: 35px;
+  height: 35px;
+  padding: 7px;
+  border-radius: 11px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.modal-content .indice-link {
+  padding-block: 10px;
+}
+.search-box input::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+html .pg .vgo,
+.modal-content .btn,
+.modo .enmisa {
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+@media (hover: hover) {
+  .list .row:hover,
+  .groups summary:hover,
+  .cabecera-lista .tool:hover,
+  .modal-content .indice-link:hover,
+  .panel button:not(.on):hover {
+    background: var(--line2);
+  }
+  .accesos > :hover {
+    box-shadow: inset 0 0 0 2px var(--line);
+  }
+  #fecha-inicio:hover span {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
   }
 }

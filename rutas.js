@@ -129,5 +129,4 @@ export const routeInfo = {
     back: ['plegarias', 'Plegarias'],
   },
   lecturas: { t: 'Lecturas de hoy', cur: 'lecturas', back: ['index', 'Misa'] },
-  creditos: { t: 'Créditos', cur: 'index', back: ['index', 'Misa'] },
 };

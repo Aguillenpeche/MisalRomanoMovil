@@ -1,6 +1,7 @@
-Inter y Cardo, archivos del Misal Romano original. Se conservan sin cambios.
+Manrope y Cardo
 
-Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+Copyright (c) 2002-2011, David J. Perry (hospes02@scholarsfonts.net)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
