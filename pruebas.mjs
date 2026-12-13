@@ -12,6 +12,24 @@ import { fold, fullDate, adjacent } from './utilidades.js';
 const file = (path) => readFileSync(new URL(path, import.meta.url));
 const html = file('index.html').toString();
 const sha = (data) => createHash('sha256').update(data).digest('hex');
+test('El iPhone usa la barra de estado normal y la cabecera se pinta desde el inicio', () => {
+  const head = html.slice(0, html.indexOf('</head>'));
+  const tags =
+    head.match(
+      /<meta\b[^>]*name="apple-mobile-web-app-status-bar-style"[^>]*>/gi,
+    ) || [];
+  assert.equal(tags.length, 1);
+  assert.match(tags[0], /content="default"/);
+  assert.match(head, /name="viewport"[^>]+viewport-fit=cover/);
+  assert.match(html, /<header id="barra" class="bar">/);
+  const css = file('misal.css').toString() + file('movil.css').toString();
+  const barRules = [...css.matchAll(/(?:^|\n)\s*\.bar\s*\{([^}]*)\}/g)]
+    .map((m) => m[1])
+    .join(' ');
+  assert.match(barRules, /position:\s*fixed/);
+  assert.match(barRules, /background-color:\s*var\(--navy\)/);
+  assert.doesNotMatch(barRules, /(?:filter|mask-image)\s*:/);
+});
 test('El bloque litúrgico coincide con MisalRomano en fa13f6d', () => {
   const chapter = html
     .slice(

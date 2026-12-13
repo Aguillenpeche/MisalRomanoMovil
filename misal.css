@@ -11,6 +11,9 @@
   --fu:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --fm:"Cardo",serif;
   --col:1.75rem;--gut:1.25rem;--fs:1;
+  --top:env(safe-area-inset-top,0px);
+  --bar-inset:var(--top);
+  --bar-height:calc(52px + var(--bar-inset));
   color-scheme:light;
 }
 html.noche{
@@ -27,11 +30,11 @@ html.azul{
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:calc(16px * var(--fs));background:var(--navy)}
 button,input,select,textarea{font-family:inherit}
 html,body{min-height:100%}
-body{min-height:calc(100vh + env(safe-area-inset-top) + 1px);min-height:calc(100lvh + env(safe-area-inset-top) + 1px)}
+body{min-height:100vh;min-height:100dvh}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ft);font-size:var(--tsz);line-height:var(--tlh);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-kerning:normal;
   font-variant-ligatures:common-ligatures;font-feature-settings:"kern","liga","onum" 0;
-  padding:calc(52px + env(safe-area-inset-top)) 0 calc(64px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+  padding:var(--bar-height) 0 calc(64px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 img{max-width:100%}
 main{max-width:40rem;margin:0 auto;padding:0 var(--edge) 1rem}
@@ -40,8 +43,8 @@ h1,h2,h3{margin:0;font-weight:normal}
 ::selection{background:rgba(184,134,58,.3)}
 
 /* ---------- barra superior ---------- */
-.bar{position:fixed;z-index:20;top:0;left:0;right:0;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 6px 0;
-  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--navy);color:var(--cream);
+.bar{position:fixed;z-index:20;top:0;left:0;right:0;height:var(--bar-height);padding:var(--bar-inset) 6px 0;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background-color:var(--navy);color:var(--cream);
   box-shadow:0 1px 0 rgba(226,184,102,.28)}
 .bar .back{justify-self:start;display:inline-flex;align-items:center;gap:1px;height:44px;padding:0 8px 0 2px;color:var(--gold-l);
   font:500 16px/1.3 var(--fu);letter-spacing:-.01em;white-space:nowrap;max-width:118px}
@@ -56,7 +59,7 @@ body.home .bar .bt{opacity:0;transition:opacity .2s}
 body.home.scrolled .bar .bt{opacity:1}
 
 /* ---------- panel Aa ---------- */
-.panel{position:fixed;z-index:30;top:calc(58px + env(safe-area-inset-top));right:10px;width:min(19rem,calc(100vw - 20px));background:var(--card);color:var(--ink);
+.panel{position:fixed;z-index:30;top:calc(var(--bar-height) + 6px);right:10px;width:min(19rem,calc(100vw - 20px));background:var(--card);color:var(--ink);
   border-radius:16px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 1px var(--line);font-family:var(--fu)}
 .panel[hidden]{display:none}
 .panel p{font:600 12px/1 var(--fu);letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:2px 2px 10px}
@@ -146,7 +149,7 @@ html.noche .dot,html.azul .dot{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
   background:linear-gradient(var(--gold),var(--gold)) left 50% /36px 1px no-repeat,linear-gradient(var(--gold),var(--gold)) right 50%/36px 1px no-repeat;width:120px;opacity:.9}
 
 /* ---------- «En este capítulo»: fichas deslizables ---------- */
-nav.mini:not(.pfb){position:sticky;z-index:10;top:calc(52px + env(safe-area-inset-top));margin:14px calc(-1 * var(--edge)) 6px;
+nav.mini:not(.pfb){position:sticky;z-index:10;top:var(--bar-height);margin:14px calc(-1 * var(--edge)) 6px;
   padding:0;background:var(--paper);
   box-shadow:0 1px 0 var(--line)}
 nav.mini:not(.pfb) .mk{display:none}

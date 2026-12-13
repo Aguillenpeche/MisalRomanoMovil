@@ -13,7 +13,15 @@
   --edge: max(var(--side-safe), min(var(--gut), clamp(16px, 5.25vw, 40px)));
   --inset: clamp(16px, 4.8vw, 23px);
   --number: max(32px, min(2.15rem, 11vw));
-  --top: env(safe-area-inset-top, 0px);
+}
+/* Algunos iconos de iPhone ya instalados aún dibujan la app bajo el reloj.
+   Si el sistema reserva su propia franja, el margen adicional es cero. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) and (max-width: 520px) {
+    :root {
+      --bar-inset: calc(var(--top) + min(36px, var(--top)));
+    }
+  }
 }
 .skip {
   position: absolute;
@@ -23,7 +31,7 @@
   padding: 16px;
 }
 .skip:focus {
-  top: var(--top);
+  top: var(--bar-inset);
 }
 main:focus {
   outline: none;
@@ -129,8 +137,8 @@ body {
   min-height: 44px;
 }
 .panel {
-  max-height: calc(100vh - 76px - var(--top) - var(--bottom));
-  max-height: calc(100dvh - 76px - var(--top) - var(--bottom));
+  max-height: calc(100vh - var(--bar-height) - 24px - var(--bottom));
+  max-height: calc(100dvh - var(--bar-height) - 24px - var(--bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   right: max(10px, var(--side-safe));

@@ -1,7 +1,7 @@
 'use strict';
 const base = self.registration.scope;
 const prefix = 'misal-movil:' + base + ':';
-const name = prefix + '314527a3e8a015';
+const name = prefix + '274572c39c1149';
 const files = [
   './',
   'icon-180.png',
