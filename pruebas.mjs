@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createMotion } from './movimiento.js';
+import { createPlayer, SCREEN_READER } from './voz.js';
 import { runInNewContext } from 'node:vm';
 import { routeInfo } from './rutas.js';
 import { chooseDay, dayMarkup, merge, psalm } from './lecturas.js';
@@ -281,4 +282,168 @@ test('Al navegar se limpia la selección y se conservan los textos del índice',
     file('misal.js').toString(),
     /classList\.add\(['"]highlight['"]/,
   );
+});
+
+// El teléfono puede entregar la lista de voces después de la primera frase.
+function fakePlayer(t, id = '') {
+  const output = [],
+    messages = [],
+    screens = [],
+    statuses = [];
+  const prefs = { voice: id, rate: 1 };
+  const synth = {
+    voices: [],
+    getVoices() {
+      return this.voices;
+    },
+    speak(s) {
+      output.push(s);
+    },
+    cancel() {
+      output.at(-1)?.onerror?.({ error: 'canceled' });
+    },
+    resume() {},
+  };
+  class Utterance {
+    constructor(text) {
+      this.text = text;
+    }
+  }
+  const slots = {
+    player: { replaceChildren() {} },
+    barra: { offsetHeight: 55 },
+    listen: {},
+  };
+  const texts = [
+    'El Señor esté con vosotros.',
+    'Y con tu espíritu.',
+    'Levantemos el corazón.',
+  ];
+  const nodes = texts.map((textContent) => {
+    const classes = new Set();
+    return {
+      textContent,
+      getClientRects: () => [{}],
+      getBoundingClientRect: () => ({ top: 200, bottom: 260 }),
+      classList: {
+        contains: (k) => classes.has(k),
+        add: (k) => classes.add(k),
+        remove: (k) => classes.delete(k),
+      },
+    };
+  });
+  const doc = {
+    querySelectorAll: () => nodes,
+    querySelector: () => nodes.find((n) => n.classList.contains('speaking')),
+    getElementById: (k) => slots[k],
+  };
+  const globals = {
+    window: { speechSynthesis: synth, SpeechSynthesisUtterance: Utterance },
+    SpeechSynthesisUtterance: Utterance,
+    document: doc,
+    innerHeight: 850,
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old);
+      else delete globalThis[key];
+    });
+  }
+  const player = createPlayer({
+    notice: (s) => messages.push(s),
+    preferences: () => prefs,
+    currentPage: () => doc,
+    scrollInto: () => {},
+    showScreen: (text, sample) => screens.push({ text, sample }),
+    previewStatus: (playing, error) => statuses.push({ playing, error }),
+  });
+  return { player, synth, output, messages, screens, statuses, texts };
+}
+const firstLocal = {
+  name: 'Local',
+  lang: 'es-ES',
+  voiceURI: 'local',
+  localService: true,
+};
+const chosenVoice = {
+  name: 'Voz elegida',
+  lang: 'es-ES',
+  voiceURI: 'elegida',
+  localService: true,
+};
+
+test('Voz del teléfono no impone la primera voz española al cargar la lista entre frases', (t) => {
+  const { player, synth, output } = fakePlayer(t);
+  player.play();
+  assert.equal(output.length, 1);
+  synth.voices = [firstLocal, chosenVoice];
+  output[0].onend();
+  assert.equal(output.length, 2);
+  player.pause();
+  player.pause();
+  player.move(1);
+  assert.equal(output.length, 4);
+  for (const sentence of output) {
+    assert.equal(sentence.lang, 'es-ES');
+    assert.equal(sentence.voice, undefined);
+  }
+  player.stop();
+  output.at(-1).onend();
+  assert.equal(output.length, 4);
+});
+test('Una voz elegida se conserva ante cambios del catálogo, pausas y saltos', (t) => {
+  const { player, synth, output } = fakePlayer(t, 'elegida');
+  synth.voices = [firstLocal, chosenVoice];
+  player.play();
+  synth.voices = [firstLocal];
+  output[0].onend();
+  player.pause();
+  player.pause();
+  player.move(-1);
+  assert.equal(output.length, 4);
+  for (const part of output) assert.equal(part.voice, chosenVoice);
+  player.stop();
+});
+test('Una voz explícita que falta no se sustituye y se puede reintentar', (t) => {
+  const { player, synth, output, messages, statuses } = fakePlayer(
+    t,
+    'elegida',
+  );
+  synth.voices = [firstLocal];
+  player.play();
+  assert.match(messages[0], /no está disponible/);
+  assert.equal(player.active(), false);
+  player.testVoice();
+  assert.match(statuses.at(-1).error, /no está disponible/);
+  assert.equal(output.length, 0);
+  synth.voices.push(chosenVoice);
+  player.play();
+  assert.equal(output[0].voice, chosenVoice);
+  player.stop();
+});
+test('Probar voz reproduce dos frases y descarta los eventos tras cerrar la prueba', (t) => {
+  const { player, synth, output, statuses } = fakePlayer(t);
+  player.testVoice();
+  synth.voices = [firstLocal];
+  output[0].onend();
+  assert.equal(output.length, 2);
+  assert.ok(output.every((s) => s.voice === undefined));
+  output[1].onend();
+  assert.equal(statuses.at(-1).playing, false);
+  player.testVoice();
+  player.stopPreview();
+  output[2].onend();
+  assert.equal(output.length, 3);
+  assert.equal(player.active(), false);
+});
+test('Leer pantalla deja el audio al iPhone y conserva el texto de los párrafos', (t) => {
+  const { player, output, screens, texts } = fakePlayer(t, SCREEN_READER);
+  player.testVoice();
+  player.play();
+  assert.equal(screens[0].sample, true);
+  assert.deepEqual(screens[1].text, texts);
+  assert.equal(output.length, 0);
+  assert.equal(player.active(), false);
 });

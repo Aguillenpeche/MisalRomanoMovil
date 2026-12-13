@@ -1,5 +1,36 @@
 import { $, $$, el, svg, tool, plain } from './utilidades.js';
-export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
+export const SCREEN_READER = 'misal:leer-pantalla';
+export const voiceId = (v) => v.voiceURI || 'nombre:' + v.lang + ':' + v.name;
+export const spanishVoices = (synth) =>
+  (synth?.getVoices() || []).filter((v) => /^es(?:[-_]|$)/i.test(v.lang));
+
+// Se elige una sola vez. Si el usuario dejó la voz del teléfono, nunca
+// asignamos utterance.voice, ni siquiera al llegar la lista de voces.
+export function speechSession(synth, id, Utterance) {
+  const selected = id
+    ? spanishVoices(synth).find((v) => voiceId(v) === id)
+    : null;
+  if (id && !selected) return null;
+  return (text, rate) => {
+    const sentence = new Utterance(text);
+    sentence.lang = selected?.lang || 'es-ES';
+    if (selected) sentence.voice = selected;
+    sentence.rate = rate;
+    return sentence;
+  };
+}
+const missingVoice =
+  'La voz elegida no está disponible. Revisa Aa → Interlineado y voz.';
+const sample = ['El Señor esté con vosotros.', 'Y con tu espíritu.'];
+
+export function createPlayer({
+  notice,
+  scrollInto,
+  currentPage,
+  preferences,
+  showScreen,
+  previewStatus,
+}) {
   function updateButton() {
     const b = el('listen');
     if (!b) return;
@@ -12,8 +43,12 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
           : 'Pausar la lectura');
   }
   const synth = window.speechSynthesis;
-  let voice = null;
+  let voice = null,
+    preview = null;
+  if (preferences().voice && preferences().voice !== SCREEN_READER)
+    synth?.getVoices();
   function stopVoice() {
+    stopPreview();
     if (voice) {
       voice = null;
       synth?.cancel();
@@ -25,7 +60,7 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
   }
   function chunks(text) {
     const parts = [];
-    let rest = plain(text);
+    let rest = text;
     while (rest.length > 165) {
       const piece = rest.slice(0, 164);
       let split = Math.max(
@@ -73,19 +108,7 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
       )
         scrollInto(node, false);
     }
-    const sentence = new SpeechSynthesisUtterance(phrase);
-    const voices = synth.getVoices();
-    const match =
-      voices.find(
-        (v) => v.voiceURI === preferences().voice && v.lang.startsWith('es'),
-      ) ||
-      voices.find(
-        (v) =>
-          v.lang.toLowerCase().replace('_', '-') === 'es-es' && v.localService,
-      );
-    if (match) sentence.voice = match;
-    sentence.lang = match?.lang || 'es-ES';
-    sentence.rate = preferences().rate;
+    const sentence = state.sentence(phrase, preferences().rate);
     state.current = sentence;
     sentence.onend = () => {
       if (voice !== state || state.current !== sentence) return;
@@ -99,13 +122,13 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
         'No se pudo leer. Comprueba las voces en español del dispositivo.',
       );
     };
-    synth.speak(sentence);
+    try {
+      synth.speak(sentence);
+    } catch {
+      sentence.onerror();
+    }
   }
   function startVoice(section) {
-    if (!synth || !window.SpeechSynthesisUtterance) {
-      notice('Este navegador no dispone de lectura en voz alta.');
-      return;
-    }
     if (voice && !section) {
       stopVoice();
       return;
@@ -123,21 +146,93 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
           (n) =>
             n.getBoundingClientRect().bottom >= el('barra').offsetHeight + 75,
         );
-    const queue = nodes.flatMap((node) =>
-      chunks(node.innerText || node.textContent).map((phrase) => ({
-        node,
-        phrase,
-      })),
+    const content = nodes.map((node) => ({
+      node,
+      text: plain(node.innerText || node.textContent),
+    }));
+    const selected = preferences().voice;
+    if (selected === SCREEN_READER) {
+      const paragraphs = content
+        .slice(Math.max(0, next))
+        .map((item) => item.text)
+        .filter(Boolean);
+      if (!paragraphs.length) return notice('No hay texto para leer.');
+      return showScreen(paragraphs);
+    }
+    if (!synth || !window.SpeechSynthesisUtterance) {
+      notice('Este navegador no dispone de lectura en voz alta.');
+      return;
+    }
+    const sentence = speechSession(
+      synth,
+      selected,
+      window.SpeechSynthesisUtterance,
+    );
+    if (!sentence) return notice(missingVoice);
+    const queue = content.flatMap(({ node, text }) =>
+      chunks(text).map((phrase) => ({ node, phrase })),
     );
     if (!queue.length) return notice('No hay texto para leer.');
     const start = queue.findIndex((i) => i.node === nodes[next]);
-    voice = { queue, pos: Math.max(0, start), current: null, paused: false };
+    voice = {
+      queue,
+      pos: Math.max(0, start),
+      current: null,
+      paused: false,
+      sentence,
+    };
     voiceControls();
-    updateButton();
     synth.resume();
     speakNext();
   }
+  // La prueba cruza el límite entre dos locuciones, igual que las lecturas.
+  // Los eventos tardíos de una prueba cancelada no pueden reactivar el audio.
+  function stopPreview() {
+    if (!preview) return;
+    preview = null;
+    synth.cancel();
+    previewStatus(false);
+  }
+  function testVoice() {
+    if (preview) return stopPreview();
+    if (voice && !voice.paused) pauseVoice();
+    const selected = preferences().voice;
+    if (selected === SCREEN_READER) return showScreen(sample, true);
+    const sentence = speechSession(
+      synth,
+      selected,
+      window.SpeechSynthesisUtterance,
+    );
+    if (!sentence) return previewStatus(false, missingVoice);
+    function play(index) {
+      if (index === sample.length) {
+        preview = null;
+        previewStatus(false);
+        return;
+      }
+      const part = sentence(sample[index], preferences().rate);
+      preview = part;
+      part.onend = () => {
+        if (preview === part) play(index + 1);
+      };
+      part.onerror = () => {
+        if (preview !== part) return;
+        preview = null;
+        previewStatus(false, 'No se ha podido reproducir esta voz.');
+      };
+      try {
+        synth.speak(part);
+      } catch {
+        part.onerror();
+      }
+    }
+    previewStatus(true);
+    synth.resume();
+    play(0);
+  }
+
   function moveVoice(n) {
+    stopPreview();
     if (!voice) return;
     const { queue, pos } = voice;
     let j = pos;
@@ -155,6 +250,7 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
     speakNext();
   }
   function pauseVoice() {
+    stopPreview();
     if (!voice) return;
     voice.paused = !voice.paused;
     if (voice.paused) {
@@ -169,6 +265,8 @@ export function createPlayer({ notice, scrollInto, currentPage, preferences }) {
 
   return {
     stop: stopVoice,
+    testVoice,
+    stopPreview,
     play: startVoice,
     pause: pauseVoice,
     move: moveVoice,

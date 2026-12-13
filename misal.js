@@ -18,7 +18,7 @@ import {
   fullDate,
 } from './utilidades.js';
 import { feed, chooseDay, merge, dayMarkup } from './lecturas.js';
-import { createPlayer } from './voz.js';
+import { createPlayer, SCREEN_READER, voiceId, spanishVoices } from './voz.js';
 import { createInstaller } from './instalacion.js';
 import { routeInfo } from './rutas.js';
 
@@ -99,11 +99,13 @@ function notice(t) {
   timer = setTimeout(dismissNotice, 3200);
 }
 function hide() {
+  player.stopPreview();
   if (modal.open) modal.close();
   body.classList.remove('modal-open');
   modal.replaceChildren();
 }
 function sheet(name, html) {
+  player.stopPreview();
   dismissNotice();
   clearSelection();
   closePrefs();
@@ -134,7 +136,21 @@ const label = (s) => `<p class="smalltitle">${s}</p>`;
 const panel = el('ajustes'),
   aa = $('.aa'),
   backLink = $('.bar .back');
+const appleMobile =
+  /iPad/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    ? 'iPad'
+    : /iPhone|iPod/.test(navigator.userAgent)
+      ? 'iPhone'
+      : '';
+const webSpeech = Boolean(
+  window.speechSynthesis && window.SpeechSynthesisUtterance,
+);
+const canListen = webSpeech || Boolean(appleMobile);
+if (!webSpeech && appleMobile) prefs.voice = SCREEN_READER;
 const player = createPlayer({
+  showScreen,
+  previewStatus,
   notice,
   scrollInto,
   currentPage: () => page,
@@ -250,19 +266,90 @@ function change(b) {
     paintDays(true);
   }
   if (b.id === 'interlinea') prefs.line = Number(b.value);
-  if (b.id === 'ritmo') prefs.rate = Number(b.value);
-  if (b.id === 'voz') prefs.voice = b.value;
+  if (b.id === 'ritmo') {
+    player.stopPreview();
+    prefs.rate = Number(b.value);
+  }
+  if (b.id === 'voz' && b.value !== prefs.voice) {
+    player.stop();
+    prefs.voice = b.value;
+    previewStatus(false);
+    renderVoices();
+  }
   apply();
   keep('ajustes-original', prefs);
   if (n && n.isConnected)
     window.scrollBy(0, n.getBoundingClientRect().top - before);
 }
+// «Leer pantalla» usa el lector de accesibilidad del sistema, que el usuario
+// inicia con su gesto. Presenta el texto sin controles entre los párrafos.
+function showScreen(paragraphs, preview = false) {
+  sheet(
+    'Leer pantalla',
+    '<p class="lead">Desliza dos dedos hacia abajo desde el borde superior de la pantalla.</p>' +
+      '<article class="texto-voz" lang="es-ES">' +
+      paragraphs.map((t) => '<p>' + escape(t) + '</p>').join('') +
+      '</article>' +
+      (preview
+        ? btn('advanced', 'Volver a los ajustes', 'chevron-left', 'btn full')
+        : btn('close', 'Cerrar', 'check', 'btn full')),
+  );
+}
+function previewStatus(playing, error = '') {
+  const button = el('probar-voz');
+  if (!button) return;
+  button.innerHTML =
+    svg(playing ? 'square' : 'volume-2') +
+    (playing ? 'Detener prueba' : 'Probar voz');
+  el('aviso-voz').textContent = error;
+}
+function voiceOptions() {
+  const options = [];
+  if (webSpeech) options.push(['', 'Voz del teléfono']);
+  if (appleMobile)
+    options.push([SCREEN_READER, 'Leer pantalla (' + appleMobile + ')']);
+  if (webSpeech)
+    for (const v of spanishVoices(window.speechSynthesis)) {
+      const id = voiceId(v);
+      if (!options.some(([k]) => k === id))
+        options.push([id, v.name + ' · ' + v.lang]);
+    }
+  const missing =
+    Boolean(prefs.voice) && !options.some(([k]) => k === prefs.voice);
+  if (missing) options.push([prefs.voice, 'Voz guardada · no disponible']);
+  return { options, missing };
+}
+function renderVoices() {
+  const select = el('voz');
+  if (!select) return;
+  const { options, missing } = voiceOptions();
+  select.innerHTML = options
+    .map(
+      ([id, text]) => `<option value="${escape(id)}">${escape(text)}</option>`,
+    )
+    .join('');
+  select.value = prefs.voice;
+  if (!missing && el('aviso-voz').textContent && prefs.voice)
+    el('aviso-voz').textContent = '';
+  const native = prefs.voice === SCREEN_READER;
+  if (el('ritmo')) el('ritmo').disabled = native;
+  const hint = el('ayuda-voz');
+  if (native) {
+    hint.textContent =
+      'En Ajustes → Accesibilidad → Lectura y voz, activa «Leer pantalla» y elige la voz en «Voces». Al abrir el texto, desliza dos dedos desde arriba. El dispositivo controla la velocidad.';
+  } else if (missing) {
+    hint.textContent =
+      'La voz guardada aún no está disponible. Espera a que se cargue o elige otra voz.';
+  } else if (appleMobile && !prefs.voice) {
+    hint.textContent =
+      'Si no escuchas la voz de Siri que has elegido, prueba «Leer pantalla» en este menú.';
+  } else hint.textContent = '';
+}
+window.speechSynthesis?.addEventListener?.('voiceschanged', renderVoices);
+
 function advanced() {
   const select = (id, t, options, value) =>
     `<label>${t}<select id="${id}">${options.map(([v, name]) => `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(name)}</option>`).join('')}</select></label>`;
-  const voices = (window.speechSynthesis?.getVoices() || []).filter((v) =>
-    v.lang.toLowerCase().startsWith('es'),
-  );
   sheet(
     'Interlineado y voz',
     select(
@@ -275,7 +362,7 @@ function advanced() {
       ],
       prefs.line,
     ) +
-      (window.speechSynthesis
+      (webSpeech
         ? select(
             'ritmo',
             'Velocidad de lectura',
@@ -285,19 +372,18 @@ function advanced() {
               [1.2, 'Rápida'],
             ],
             prefs.rate,
-          ) +
-          select(
-            'voz',
-            'Voz en español',
-            [
-              ['', 'Voz del teléfono'],
-              ...voices.map((v) => [v.voiceURI, v.name + ' · ' + v.lang]),
-            ],
-            prefs.voice,
           )
+        : '') +
+      (canListen
+        ? '<label>Voz en español<select id="voz" aria-describedby="ayuda-voz"></select></label>' +
+          '<p class="lead" id="ayuda-voz"></p><p class="lead" id="aviso-voz" role="status"></p>' +
+          '<button type="button" class="indice-link" data-action="probar" id="probar-voz">' +
+          svg('volume-2') +
+          'Probar voz</button>'
         : '<p class="lead">El navegador no ofrece lectura en voz alta.</p>') +
       btn('close', 'Listo', 'check', 'btn full'),
   );
+  renderVoices();
   for (const b of $$('select', modal)) b.onchange = () => change(b);
 }
 function more() {
@@ -315,11 +401,7 @@ function more() {
   html +=
     option('saved', 'Marcadores', 'bookmark') +
     option('jump', 'Índice de la Misa', 'list');
-  if (
-    reading &&
-    window.speechSynthesis &&
-    (key !== 'lecturas' || preferred(selected))
-  )
+  if (reading && canListen && (key !== 'lecturas' || preferred(selected)))
     html += option(
       'voice',
       player.active() ? 'Detener la lectura' : 'Escuchar desde aquí',
@@ -340,7 +422,7 @@ function renderDay() {
     today,
     mcd,
     source: prefs.source,
-    audio: Boolean(window.speechSynthesis),
+    audio: canListen,
     loading: fetching,
   });
   $$('.lx p', el('lect')).forEach((n, i) => (n.id = 'v-' + selected + '-' + i));
@@ -1026,6 +1108,7 @@ const actions = {
   saved,
   prefs: prefsPanel,
   advanced,
+  probar: player.testVoice,
   prepare,
   jump,
   calendar,

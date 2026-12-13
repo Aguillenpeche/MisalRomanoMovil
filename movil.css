@@ -383,6 +383,23 @@ dialog::backdrop {
   margin: 9px 0 14px;
   color: var(--ink2);
 }
+#ayuda-voz:empty,
+#aviso-voz:empty {
+  display: none;
+}
+#probar-voz {
+  color: var(--gold);
+  font-weight: 600;
+}
+.texto-voz {
+  font: 400 var(--tsz) / var(--tlh) var(--ft);
+  overflow-wrap: anywhere;
+}
+.texto-voz p {
+  margin: 0 0 1em;
+  color: var(--ink);
+  white-space: pre-line;
+}
 .smalltitle {
   font: 600 12px/1.3 var(--fu);
   color: var(--soft);

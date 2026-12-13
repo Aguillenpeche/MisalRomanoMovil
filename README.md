@@ -18,6 +18,18 @@ Abre el icono por primera vez con conexión. En **⋯ → Instalación y uso sin
 - Abre **⋯** para buscar una frase sin necesidad de tildes, volver a la última lectura, utilizar marcadores o consultar el índice. **Preparar la Misa** permite seleccionar manualmente el prefacio y la plegaria del día.
 - El botón **En Misa** oculta las pestañas y solicita mantener encendida la pantalla. Se aparta al desplazarse hacia abajo. Toca el texto para que vuelva a aparecer. Las voces y el bloqueo de la pantalla dependen del teléfono y del navegador.
 
+## Escuchar el Misal
+
+En **Aa → Interlineado y voz** puedes pulsar **Probar voz** para escuchar dos frases seguidas. **Voz del teléfono** deja que el navegador elija la voz para español de España. Si seleccionas una voz de la lista, el Misal mantiene esa voz durante la lectura, incluso al pausar y saltar de párrafo. Si falta al empezar, avisa para que puedas elegir otra.
+
+El iPhone puede reservar algunas voces de Siri para sus funciones de accesibilidad. Para usar el lector del iPhone o del iPad con su propia configuración, sigue estos pasos.
+
+1. Abre **Ajustes → Accesibilidad → Lectura y voz**. Activa **Leer pantalla** y selecciona la voz que prefieras en **Voces**.
+2. En **Aa → Interlineado y voz → Voz en español** elige **Leer pantalla** para tu dispositivo.
+3. Pulsa **Probar voz** o abre una lectura y pulsa **Escuchar**. Cuando aparezca el texto, desliza dos dedos hacia abajo desde el borde superior de la pantalla. Utiliza los controles del sistema para pausar o cambiar la velocidad.
+
+Más información en la [guía del iPhone](https://support.apple.com/es-es/guide/iphone/iph96b214f0/ios).
+
 ## Lecturas, datos y créditos
 
 Misal Romano, tercera edición, y Leccionario · © Conferencia Episcopal Española. Edición de Antonio Guillén Peche · Godworker. [Licencias de fuentes e iconos](licencias.txt).
