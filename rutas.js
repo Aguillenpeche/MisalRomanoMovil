@@ -1,0 +1,133 @@
+export const routeInfo = {
+  index: { t: 'La Santa Misa', cur: 'index', back: null },
+  prefacios: { t: 'Prefacios', cur: 'prefacios', back: ['index', 'Misa'] },
+  plegarias: { t: 'Plegarias', cur: 'plegarias', back: ['index', 'Misa'] },
+  c01: {
+    t: 'Cómo participar en la Misa',
+    cur: 'index',
+    back: ['index', 'Misa'],
+  },
+  c02: { t: 'Ritos iniciales', cur: 'index', back: ['index', 'Misa'] },
+  c03: { t: 'Liturgia de la Palabra', cur: 'index', back: ['index', 'Misa'] },
+  c04: { t: 'Liturgia eucarística', cur: 'index', back: ['index', 'Misa'] },
+  c05: { t: 'Rito de la Comunión', cur: 'index', back: ['index', 'Misa'] },
+  c06: { t: 'Rito de conclusión', cur: 'index', back: ['index', 'Misa'] },
+  c07: { t: 'Para dar gracias', cur: 'index', back: ['index', 'Misa'] },
+  pf01: { t: 'Adviento', cur: 'prefacios', back: ['prefacios', 'Prefacios'] },
+  pf02: {
+    t: 'Navidad y Epifanía',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf03: { t: 'Cuaresma', cur: 'prefacios', back: ['prefacios', 'Prefacios'] },
+  pf04: {
+    t: 'Pasión y Cruz del Señor',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf05: { t: 'Pascua', cur: 'prefacios', back: ['prefacios', 'Prefacios'] },
+  pf06: {
+    t: 'Ascensión del Señor',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf07: {
+    t: 'Domingos del tiempo ordinario',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf08: {
+    t: 'Fiestas del Señor',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf09: {
+    t: 'Espíritu Santo',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf10: {
+    t: 'Santísima Eucaristía',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf11: {
+    t: 'Sacramentos',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf12: {
+    t: 'Dedicación de una iglesia',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf13: {
+    t: 'Santa María Virgen',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf14: {
+    t: 'Ángeles, san José y los santos',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf15: {
+    t: 'Apóstoles y mártires',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf16: {
+    t: 'Prefacios comunes',
+    cur: 'prefacios',
+    back: ['prefacios', 'Prefacios'],
+  },
+  pf17: { t: 'Difuntos', cur: 'prefacios', back: ['prefacios', 'Prefacios'] },
+  pe01: { t: 'Plegaria I', cur: 'plegarias', back: ['plegarias', 'Plegarias'] },
+  pe02: {
+    t: 'Plegaria II',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe03: {
+    t: 'Plegaria III',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe04: {
+    t: 'Plegaria IV',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe05: {
+    t: 'Reconciliación I',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe06: {
+    t: 'Reconciliación II',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe07: {
+    t: 'Div. circunst. I',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe08: {
+    t: 'Div. circunst. II',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe09: {
+    t: 'Div. circunst. III',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  pe10: {
+    t: 'Div. circunst. IV',
+    cur: 'plegarias',
+    back: ['plegarias', 'Plegarias'],
+  },
+  lecturas: { t: 'Lecturas de hoy', cur: 'lecturas', back: ['index', 'Misa'] },
+  creditos: { t: 'Créditos', cur: 'index', back: ['index', 'Misa'] },
+};

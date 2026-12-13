@@ -1,31 +1,38 @@
 'use strict';
 const base = self.registration.scope;
 const prefix = 'misal-movil:' + base + ':';
-const name = prefix + 'bfa4fef0c425c8';
+const name = prefix + '9b9efb977296e3';
 const files = [
   './',
-  'caliz.svg',
-  'display.woff2',
   'icon-180.png',
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
-  'inter.woff2',
-  'italic.woff2',
+  'instalacion.js',
+  'inter-cursiva.woff',
+  'inter-texto.woff',
+  'inter-titulo.woff',
   'lecturas-iniciales.json',
+  'lecturas.js',
   'licencias.txt',
   'manifest.webmanifest',
   'misal.css',
   'misal.js',
-  'serif.woff2',
+  'movil.css',
+  'rutas.js',
   'signos.woff',
+  'texto.js',
+  'utilidades.js',
+  'voz.js',
 ];
 const urls = files.map((f) => new URL(f, base).href);
 async function install() {
   const cache = await caches.open(name);
   await cache.addAll(urls.map((url) => new Request(url, { cache: 'reload' })));
 }
-self.addEventListener('install', (event) => event.waitUntil(install()));
+self.addEventListener('install', (event) =>
+  event.waitUntil(install().then(() => self.skipWaiting())),
+);
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {

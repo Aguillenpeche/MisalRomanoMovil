@@ -1,31 +1,35 @@
 # Misal Romano · La Santa Misa
 
-Misal de los fieles preparado para leer en el teléfono. Esta edición parte de [MisalRomano](https://github.com/Aguillenpeche/MisalRomano/tree/fa13f6dec4c07aee4deeb26e0e74b930bdf5905f) de Antonio Guillén Peche · Godworker y mantiene el contenido del Ordinario, los 93 prefacios y las 10 plegarias eucarísticas de esa edición.
+[Abrir el misal en el móvil](https://aguillenpeche.github.io/MisalRomanoMovil/)
 
-[Abrir el misal](https://aguillenpeche.github.io/MisalRomanoMovil/)
+Edición móvil basada en [MisalRomano](https://github.com/Aguillenpeche/MisalRomano/tree/fa13f6dec4c07aee4deeb26e0e74b930bdf5905f), de Antonio Guillén Peche · Godworker. Conserva la portada, las tipografías Inter y Cardo, los tres fondos, los menús y la división silábica de la edición original. El bloque litúrgico incluye el Ordinario, los 93 prefacios y las 10 plegarias eucarísticas de esa edición.
 
-## Instalarlo
+## Instalación
 
-En iPhone, abre el enlace en Safari, pulsa **Compartir** y elige **Añadir a pantalla de inicio**. Activa **Abrir como app web** si aparece. En Android, abre el menú de Chrome y selecciona **Añadir a pantalla de inicio** o **Instalar aplicación**.
+En iPhone, abre el enlace en Safari, pulsa **Compartir** y elige **Añadir a pantalla de inicio**. Deja **Abrir como app web** activado si aparece. En Android, abre el menú de Chrome y selecciona **Añadir a pantalla de inicio** o **Instalar aplicación**.
 
-Abre el icono una primera vez con conexión. La sección **Instalación y uso sin conexión** confirma si se ha guardado la aplicación. Las voces y la posibilidad de mantener la pantalla encendida dependen del dispositivo, del navegador y de sus ajustes de energía.
+Abre el icono por primera vez con conexión. En **⋯ → Instalación y uso sin conexión** puedes comprobar si se han guardado los archivos necesarios.
 
-## Durante la Misa
+## Uso
 
-- **Comenzar la Misa** abre los ritos iniciales con los controles reducidos. **Índice** lleva a cada parte y **Salir** recupera los controles completos.
-- **Preparar la Misa** permite elegir el prefacio y la plegaria del día. Es una selección manual, útil si se conocen de antemano.
-- **Buscar** localiza oraciones por sus palabras, incluso sin tildes. **Guardar** crea un marcador y **Continuar** recupera la última posición.
-- En **Aa** puedes elegir el tamaño, el tipo de letra, el interlineado, la alineación, el fondo, la voz y la fuente de las lecturas.
-- Al pulsar la fecha se abre el calendario de lecturas. El misal indica si le falta el texto de un día. Las fiestas locales pueden variar.
+- Las cuatro pestañas siguen siendo **Misa**, **Lecturas**, **Prefacios** y **Plegarias**. Al volver desde un texto, la app recuerda la posición en la página anterior.
+- Pulsa la fecha para consultar el calendario. Aparecen las lecturas guardadas en el teléfono y se indica si falta alguna fecha.
+- En **Aa** puedes elegir el tamaño, el fondo, la fuente de las lecturas, la alineación, el interlineado y la voz.
+- Abre **⋯** para buscar una frase sin necesidad de tildes, volver a la última lectura, utilizar marcadores o consultar el índice. **Preparar la Misa** permite seleccionar manualmente el prefacio y la plegaria del día.
+- El botón **En Misa** oculta las pestañas y solicita mantener encendida la pantalla. Se aparta al desplazarse hacia abajo. Toca el texto para que vuelva a aparecer. Las voces y el bloqueo de la pantalla dependen del teléfono y del navegador.
 
-## Contenido y datos
+## Lecturas, datos y créditos
 
-El Ordinario y los textos litúrgicos proceden de la edición original. Misal Romano, tercera edición, y Leccionario · © Conferencia Episcopal Española. Se mantienen los créditos de la aplicación de origen. Fuentes e iconos en [licencias.txt](licencias.txt).
+Misal Romano, tercera edición, y Leccionario · © Conferencia Episcopal Española. Edición de Antonio Guillén Peche · Godworker. [Licencias de fuentes e iconos](licencias.txt).
 
-El sitio es estático y se sirve desde GitHub Pages. Incorpora una copia inicial fechada de las lecturas y consulta el [archivo de lecturas](https://aguillenpeche.github.io/MisalRomano/lecturas.json) que prepara el proyecto original en la misma cuenta. Las fuentes disponibles son Ciudad Redonda y, para los días que la incluyen, La Misa de cada día. No se genera texto litúrgico. Si deja de actualizarse el proyecto original, las nuevas fechas dejarán de llegar.
+El sitio se sirve desde GitHub Pages. Incluye una copia inicial fechada de las lecturas y consulta el [archivo de lecturas](https://aguillenpeche.github.io/MisalRomano/lecturas.json) que prepara el proyecto original en la misma cuenta. Las fuentes disponibles son Ciudad Redonda y, para los días que la incluyen, La Misa de cada día. Las fiestas locales pueden variar. Si el proyecto original deja de actualizarse, dejarán de llegar nuevas lecturas.
 
-La aplicación guarda marcadores, ajustes, posición y lecturas disponibles en el almacenamiento local de ese navegador. No hay sincronización entre dispositivos. Las voces del sistema pueden necesitar conexión. Al borrar los datos del sitio se pierde lo guardado.
+Los marcadores, los ajustes, la posición y las lecturas se guardan en el navegador de cada dispositivo. Al borrar los datos del sitio se pierde lo guardado. Las voces del sistema pueden necesitar conexión.
 
-## Mantenimiento
+## Código y pruebas
 
-No hay dependencias de compilación. Sirve la carpeta mediante HTTPS o un servidor local de desarrollo. GitHub Pages puede publicar directamente la raíz. Al cambiar recursos del misal, actualiza el identificador de versión en `sw.js`. El navegador aplicará la nueva versión cuando se cierren las ventanas anteriores. Las cachés se limitan a esta aplicación.
+El proyecto es estático y utiliza módulos JavaScript nativos. Los estilos originales están en `misal.css` y los ajustes de usabilidad en `movil.css`. La navegación está en `misal.js` y `rutas.js`. El tratamiento de las lecturas, el texto, la voz y la instalación se separa en `lecturas.js`, `texto.js`, `voz.js` e `instalacion.js`.
+
+Para desarrollar, sirve la raíz del proyecto mediante HTTPS o un servidor local. Para ejecutar las pruebas usa `node --test pruebas.mjs` con Node 24. Las pruebas incluyen una comparación de la huella SHA-256 del bloque litúrgico con la edición original, comprobaciones de enlaces, fechas, fuentes y una simulación sin red.
+
+La rama `gh-pages` publica la raíz en GitHub Pages. Para actualizar la app, revisa la lista de recursos y cambia el identificador de versión de `sw.js` al cambiar los archivos de la aplicación. Tras verificar los cambios en `main`, avanza `gh-pages` al mismo commit. La actualización se aplica al volver a abrir la app. El servicio sin conexión limita sus archivos y su limpieza al directorio de este misal.
