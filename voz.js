@@ -30,6 +30,7 @@ export function createPlayer({
   preferences,
   showScreen,
   previewStatus,
+  continuous = false,
 }) {
   function updateButton() {
     const b = el('listen');
@@ -92,12 +93,7 @@ export function createPlayer({
       tool('forward', 'Párrafo siguiente', 'skip-forward') +
       tool('stop', 'Detener', 'square');
   }
-  function speakNext() {
-    const state = voice;
-    if (!state || state.paused) return;
-    const part = state.queue[state.pos];
-    if (!part) return stopVoice();
-    const { node, phrase } = part;
+  function markParagraph(node) {
     if (!node.classList.contains('speaking')) {
       $('.speaking', currentPage())?.classList.remove('speaking');
       node.classList.add('speaking');
@@ -108,10 +104,42 @@ export function createPlayer({
       )
         scrollInto(node, false);
     }
-    const sentence = state.sentence(phrase, preferences().rate);
+  }
+
+  function speakNext() {
+    const state = voice;
+    if (!state || state.paused) return;
+    const { queue, pos } = state;
+    if (!queue[pos]) return stopVoice();
+    markParagraph(queue[pos].node);
+    // En iOS una llamada a speak() por frase puede cambiar la voz del
+    // sistema. Cada lectura se envía de una vez y el cursor sigue los límites
+    // de las palabras que el dispositivo comunica mientras está hablando.
+    let text = queue[pos].phrase;
+    const offsets = [0];
+    if (continuous) {
+      for (let i = pos + 1; i < queue.length; i++) {
+        offsets.push(text.length + 2);
+        text += '\n\n' + queue[i].phrase;
+      }
+    }
+    const sentence = state.sentence(text, preferences().rate);
     state.current = sentence;
+    if (continuous)
+      sentence.onboundary = ({ charIndex }) => {
+        if (voice !== state || state.current !== sentence || state.paused)
+          return;
+        const previous = state.pos;
+        while (
+          state.pos + 1 < queue.length &&
+          charIndex >= offsets[state.pos + 1 - pos]
+        )
+          state.pos++;
+        if (previous !== state.pos) markParagraph(queue[state.pos].node);
+      };
     sentence.onend = () => {
       if (voice !== state || state.current !== sentence) return;
+      if (continuous) return stopVoice();
       state.pos++;
       speakNext();
     };
@@ -170,7 +198,9 @@ export function createPlayer({
     );
     if (!sentence) return notice(missingVoice);
     const queue = content.flatMap(({ node, text }) =>
-      chunks(text).map((phrase) => ({ node, phrase })),
+      (continuous ? [text] : chunks(text))
+        .filter(Boolean)
+        .map((phrase) => ({ node, phrase })),
     );
     if (!queue.length) return notice('No hay texto para leer.');
     const start = queue.findIndex((i) => i.node === nodes[next]);
@@ -185,7 +215,7 @@ export function createPlayer({
     synth.resume();
     speakNext();
   }
-  // La prueba cruza el límite entre dos locuciones, igual que las lecturas.
+  // La prueba usa la misma forma de reproducción que la lectura.
   // Los eventos tardíos de una prueba cancelada no pueden reactivar el audio.
   function stopPreview() {
     if (!preview) return;
@@ -196,6 +226,11 @@ export function createPlayer({
   function testVoice() {
     if (preview) return stopPreview();
     if (voice && !voice.paused) pauseVoice();
+    if (voice?.current) {
+      // No reanudar por accidente la lectura pausada al probar otra voz.
+      voice.current = null;
+      synth.cancel();
+    }
     const selected = preferences().voice;
     if (selected === SCREEN_READER) return showScreen(sample, true);
     const sentence = speechSession(
@@ -204,13 +239,14 @@ export function createPlayer({
       window.SpeechSynthesisUtterance,
     );
     if (!sentence) return previewStatus(false, missingVoice);
+    const parts = continuous ? [sample.join(' ')] : sample;
     function play(index) {
-      if (index === sample.length) {
+      if (index === parts.length) {
         preview = null;
         previewStatus(false);
         return;
       }
-      const part = sentence(sample[index], preferences().rate);
+      const part = sentence(parts[index], preferences().rate);
       preview = part;
       part.onend = () => {
         if (preview === part) play(index + 1);
@@ -254,11 +290,16 @@ export function createPlayer({
     if (!voice) return;
     voice.paused = !voice.paused;
     if (voice.paused) {
-      voice.current = null;
-      synth.cancel();
+      if (continuous && voice.current && typeof synth.pause === 'function')
+        synth.pause();
+      else {
+        voice.current = null;
+        synth.cancel();
+      }
     } else {
+      const current = voice.current;
       synth.resume();
-      speakNext();
+      if (!current) speakNext();
     }
     voiceControls();
   }

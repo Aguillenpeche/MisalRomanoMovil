@@ -20,13 +20,13 @@ Abre el icono por primera vez con conexión. En **⋯ → Instalación y uso sin
 
 ## Escuchar el Misal
 
-En **Aa → Interlineado y voz** puedes pulsar **Probar voz** para escuchar dos frases seguidas. **Voz del teléfono** deja que el navegador elija la voz para español de España. Si seleccionas una voz de la lista, el Misal mantiene esa voz durante la lectura, incluso al pausar y saltar de párrafo. Si falta al empezar, avisa para que puedas elegir otra.
+En **Aa → Interlineado y voz**, pulsa **Probar lectura continua** en iPhone o iPad, o **Probar voz** en otros dispositivos. En el iPhone y el iPad las dos frases se envían juntas, igual que los párrafos de cada lectura. Si el dispositivo informa del avance de la voz, se va señalando cada párrafo. **Voz del teléfono** deja que el navegador elija la voz para español de España. Si seleccionas una voz de la lista, el Misal mantiene esa voz durante la lectura, incluso al pausar y saltar de párrafo. Si falta al empezar, avisa para que puedas elegir otra.
 
 El iPhone puede reservar algunas voces de Siri para sus funciones de accesibilidad. Para usar el lector del iPhone o del iPad con su propia configuración, sigue estos pasos.
 
 1. Abre **Ajustes → Accesibilidad → Lectura y voz**. Activa **Leer pantalla** y selecciona la voz que prefieras en **Voces**.
 2. En **Aa → Interlineado y voz → Voz en español** elige **Leer pantalla** para tu dispositivo.
-3. Pulsa **Probar voz** o abre una lectura y pulsa **Escuchar**. Cuando aparezca el texto, desliza dos dedos hacia abajo desde el borde superior de la pantalla. Utiliza los controles del sistema para pausar o cambiar la velocidad.
+3. Pulsa **Probar Leer pantalla** o abre una lectura y pulsa **Escuchar las lecturas**. Cuando aparezca el texto, desliza dos dedos hacia abajo desde el borde superior de la pantalla. Utiliza los controles del sistema para pausar o cambiar la velocidad.
 
 Más información en la [guía del iPhone](https://support.apple.com/es-es/guide/iphone/iph96b214f0/ios).
 

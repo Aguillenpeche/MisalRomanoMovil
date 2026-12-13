@@ -149,6 +149,7 @@ const webSpeech = Boolean(
 const canListen = webSpeech || Boolean(appleMobile);
 if (!webSpeech && appleMobile) prefs.voice = SCREEN_READER;
 const player = createPlayer({
+  continuous: Boolean(appleMobile),
   showScreen,
   previewStatus,
   notice,
@@ -157,6 +158,13 @@ const player = createPlayer({
   preferences: () => prefs,
 });
 const installer = createInstaller({
+  idleHome: () =>
+    key === 'index' &&
+    !document.hidden &&
+    !modal.open &&
+    panel.hidden &&
+    !player.active() &&
+    scrollY === 0,
   sheet,
   label,
   hide,
@@ -295,12 +303,16 @@ function showScreen(paragraphs, preview = false) {
         : btn('close', 'Cerrar', 'check', 'btn full')),
   );
 }
+function previewLabel() {
+  if (prefs.voice === SCREEN_READER) return 'Probar Leer pantalla';
+  return appleMobile ? 'Probar lectura continua' : 'Probar voz';
+}
 function previewStatus(playing, error = '') {
   const button = el('probar-voz');
   if (!button) return;
   button.innerHTML =
     svg(playing ? 'square' : 'volume-2') +
-    (playing ? 'Detener prueba' : 'Probar voz');
+    (playing ? 'Detener prueba' : previewLabel());
   el('aviso-voz').textContent = error;
 }
 function voiceOptions() {
@@ -379,7 +391,8 @@ function advanced() {
           '<p class="lead" id="ayuda-voz"></p><p class="lead" id="aviso-voz" role="status"></p>' +
           '<button type="button" class="indice-link" data-action="probar" id="probar-voz">' +
           svg('volume-2') +
-          'Probar voz</button>'
+          previewLabel() +
+          '</button>'
         : '<p class="lead">El navegador no ofrece lectura en voz alta.</p>') +
       btn('close', 'Listo', 'check', 'btn full'),
   );

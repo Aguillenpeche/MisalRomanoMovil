@@ -285,7 +285,7 @@ test('Al navegar se limpia la selección y se conservan los textos del índice',
 });
 
 // El teléfono puede entregar la lista de voces después de la primera frase.
-function fakePlayer(t, id = '') {
+function fakePlayer(t, id = '', continuous = false) {
   const output = [],
     messages = [],
     screens = [],
@@ -302,7 +302,12 @@ function fakePlayer(t, id = '') {
     cancel() {
       output.at(-1)?.onerror?.({ error: 'canceled' });
     },
-    resume() {},
+    pause() {
+      this.paused = true;
+    },
+    resume() {
+      this.paused = false;
+    },
   };
   class Utterance {
     constructor(text) {
@@ -352,6 +357,7 @@ function fakePlayer(t, id = '') {
     });
   }
   const player = createPlayer({
+    continuous,
     notice: (s) => messages.push(s),
     preferences: () => prefs,
     currentPage: () => doc,
@@ -359,7 +365,7 @@ function fakePlayer(t, id = '') {
     showScreen: (text, sample) => screens.push({ text, sample }),
     previewStatus: (playing, error) => statuses.push({ playing, error }),
   });
-  return { player, synth, output, messages, screens, statuses, texts };
+  return { player, synth, output, messages, screens, statuses, texts, nodes };
 }
 const firstLocal = {
   name: 'Local',
@@ -446,4 +452,47 @@ test('Leer pantalla deja el audio al iPhone y conserva el texto de los párrafos
   assert.deepEqual(screens[1].text, texts);
   assert.equal(output.length, 0);
   assert.equal(player.active(), false);
+});
+test('En iPhone las dos frases de prueba forman una única locución', (t) => {
+  const { player, synth, output, texts } = fakePlayer(t, '', true);
+  player.testVoice();
+  assert.equal(output[0].text, texts.slice(0, 2).join(' '));
+  synth.voices = [firstLocal];
+  output[0].onend();
+  assert.equal(output.length, 1);
+  assert.equal(output[0].voice, undefined);
+});
+test('En iPhone toda la lectura suena de una vez sin reiniciar al pausar ni al pasar de párrafo', (t) => {
+  const { player, synth, output, texts, nodes } = fakePlayer(t, '', true);
+  player.play();
+  const part = output[0];
+  assert.equal(part.text, texts.join('\n\n'));
+  assert.ok(nodes[0].classList.contains('speaking'));
+  synth.voices = [firstLocal];
+  part.onboundary({ charIndex: part.text.indexOf(texts[1]) });
+  assert.ok(nodes[1].classList.contains('speaking'));
+  player.pause();
+  assert.ok(synth.paused);
+  player.pause();
+  assert.equal(synth.paused, false);
+  part.onboundary({ charIndex: part.text.indexOf(texts[2]) });
+  assert.ok(nodes[2].classList.contains('speaking'));
+  part.onend();
+  assert.equal(output.length, 1);
+  assert.equal(part.voice, undefined);
+  assert.equal(player.active(), false);
+});
+test('Saltar manualmente en una lectura continua respeta la voz y descarta los eventos anteriores', (t) => {
+  const { player, synth, output, texts } = fakePlayer(t, 'elegida', true);
+  synth.voices = [chosenVoice];
+  player.play();
+  synth.voices = [firstLocal];
+  player.move(1);
+  assert.equal(output[1].text, texts.slice(1).join('\n\n'));
+  output[0].onboundary({ charIndex: 10000 });
+  output[0].onend();
+  assert.equal(output[1].voice, chosenVoice);
+  player.move(1);
+  assert.equal(output[2].text, texts[2]);
+  player.stop();
 });

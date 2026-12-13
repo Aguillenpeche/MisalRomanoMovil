@@ -1,5 +1,5 @@
 import { el, btn, formatDate, escape } from './utilidades.js';
-export function createInstaller({ sheet, label, hide, cachedDates }) {
+export function createInstaller({ sheet, label, hide, cachedDates, idleHome }) {
   // La copia sin conexión se limita al directorio de esta aplicación.
   let promptInstall = null,
     offline = 'Preparando la copia en el dispositivo…';
@@ -24,6 +24,23 @@ export function createInstaller({ sheet, label, hide, cachedDates }) {
         'Para guardar el misal sin conexión, abre el enlace HTTPS en Safari o Chrome.',
       );
     try {
+      // Solo al arrancar en la portada, sin interrumpir una lectura, un
+      // diálogo ni una navegación. La primera instalación no necesita recarga.
+      if (navigator.serviceWorker.controller) {
+        const started = Date.now();
+        navigator.serviceWorker.addEventListener(
+          'controllerchange',
+          () => {
+            if (
+              navigator.serviceWorker.controller &&
+              Date.now() - started < 12000 &&
+              idleHome()
+            )
+              location.reload();
+          },
+          { once: true },
+        );
+      }
       const reg = await navigator.serviceWorker.register('./sw.js', {
         scope: './',
         updateViaCache: 'none',
