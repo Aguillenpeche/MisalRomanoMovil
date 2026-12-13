@@ -39,6 +39,7 @@ test('La portada ofrece la preparación, los marcadores y las lecturas con la fu
   for (const action of ['calendar', 'prepare', 'saved'])
     assert(portada.includes('data-action="' + action + '"'));
   assert.match(portada, /href="#lecturas"/);
+  assert.doesNotMatch(portada, /<img\b/);
   assert.match(html, /rel="preload" href="manrope\.woff2"/);
   assert.match(
     file('misal.css').toString(),
@@ -184,7 +185,7 @@ test('Arranque sin red, módulos disponibles y aislamiento de las demás aplicac
         .matchAll(/from ['"](\.\/.+?\.js)['"]/g))
         assert(data.has(new URL(dep, base).href), dep);
   }
-  for (const asset of ['misal.js', 'manrope.woff2', 'signos.woff', 'caliz.svg'])
+  for (const asset of ['misal.js', 'manrope.woff2', 'signos.woff'])
     assert(data.has(base + asset), asset);
   for (const path of [
     'https://aguillenpeche.github.io/Cesta-compra/',

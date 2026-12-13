@@ -1071,29 +1071,27 @@ nav.mini:not(.pfb) li {
   stroke-width: 2.2;
 }
 
-/* Portada. El calendario, el texto y la ilustración ocupan celdas independientes. */
+/* Portada */
 body.home main {
   --edge: max(var(--side-safe), clamp(14px, 4.1vw, 26px));
   max-width: 852px;
 }
 .home .hero {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  text-align: center;
   margin: clamp(16px, 4.6vw, 28px) 0 0;
   padding: clamp(17px, 5vw, 28px);
   border-radius: 23px;
   background: var(--banner);
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--line2);
-  isolation: isolate;
 }
 .hero #fecha-inicio {
-  grid-column: 1 / -1;
-  justify-self: start;
   font: 700 clamp(13px, 3.65vw, 15px) / 1.38 var(--fu);
   color: var(--accent);
-  text-align: left;
+  text-align: center;
   letter-spacing: -0.01em;
   gap: 7px;
   border-radius: 6px;
@@ -1113,25 +1111,18 @@ body.home main {
   text-wrap: balance;
 }
 #celebracion-hoy {
-  margin-top: 10px;
+  margin: 9px auto 0;
+  max-width: 48ch;
   font: 550 clamp(14px, 0.95rem, 18px) / 1.43 var(--fu);
   letter-spacing: -0.01em;
-  text-wrap: pretty;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   color: var(--ink2);
-}
-.ilustracion {
-  display: block;
-  width: 106%;
-  max-width: 106%;
-  height: auto;
-  justify-self: start;
-  pointer-events: none;
 }
 .accesos {
   display: flex;
   gap: 10px;
-  grid-column: 1 / -1;
+  width: min(100%, 372px);
   margin-top: 19px;
   flex-wrap: wrap;
 }
@@ -1201,25 +1192,11 @@ html .pg .vgo {
 }
 @media (min-width: 640px) {
   .home .hero {
-    grid-template-columns: minmax(0, 1fr) 36%;
     padding: 30px clamp(28px, 4vw, 44px);
     border-radius: 26px;
   }
-  .hero .ilustracion {
-    width: 100%;
-    max-height: 238px;
-    grid-column: 2;
-    grid-row: 1 / 4;
-  }
-  .hero #fecha-inicio,
-  .hero .accesos {
-    grid-column: 1;
-  }
   .hero .ttl {
     font-size: min(3.1rem, 6.3vw);
-  }
-  .hero .accesos {
-    justify-self: start;
   }
   .accesos > * {
     padding-inline: clamp(12px, 1.9vw, 22px);
