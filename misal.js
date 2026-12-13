@@ -723,9 +723,9 @@ function go(kind = 'back', restore = null) {
   };
   place();
   const start = scrollY;
-  if (oldKey && (p !== oldKey || p === 'lecturas') && !quiet()) {
+  if (oldKey && p !== oldKey && !quiet()) {
     const style =
-      kind === 'tab' || oldKey === p
+      kind === 'tab'
         ? 'af-fundido'
         : kind === 'back'
           ? 'af-vuelve'
@@ -760,6 +760,7 @@ function follow(h, kind = 'forward') {
   clearSelection();
   hide();
   closePrefs();
+  if (key === 'lecturas' && h === 'lecturas/' + selected) return;
   const previous = location.hash.slice(1) || 'index';
   const [to, anchor] = parse(h);
   persistPage();
@@ -1049,21 +1050,37 @@ function paintDays(repaint) {
   }
 }
 function calendar() {
-  const days = [...new Set([...Object.keys(cache), today, adjacent(today, 1)])]
+  const current = key === 'lecturas' ? selected : today;
+  const days = [
+    ...new Set([...Object.keys(cache), current, today, adjacent(today, 1)]),
+  ]
     .sort()
     .reverse();
   const rows = days
     .map(
       (k) =>
-        `<a href="#lecturas/${k}" class="day-option ${k === today ? 'on' : ''}"><span>${k === today ? 'Hoy · ' : k === adjacent(today, 1) ? 'Mañana · ' : ''}${formatDate(k)}<small>${escape(preferred(k)?.titulo || 'Pendiente de actualizar')}</small></span>${svg('chevron-right')}</a>`,
+        `<a href="#lecturas/${k}" class="day-option" ${k === current ? 'aria-current="date"' : ''}><span>${k === today ? 'Hoy · ' : k === adjacent(today, 1) ? 'Mañana · ' : ''}${formatDate(k)}<small>${escape(preferred(k)?.titulo || 'Pendiente de actualizar')}</small></span>${svg('chevron-right')}</a>`,
     )
     .join('');
   sheet(
     'Calendario de lecturas',
-    `<label>Ir a una fecha<input type="date" id="pickday" value="${key === 'lecturas' ? selected : today}" min="1900-01-01" max="2099-12-31"></label>${rows}${btn('refresh', 'Actualizar lecturas', 'refresh-cw', 'btn full')}`,
+    `<form id="calendario-form">
+      <label for="pickday">Ir a una fecha</label>
+      <div class="selector-dia">
+        <input type="date" id="pickday" value="${current}" min="1900-01-01" max="2099-12-31" required>
+        <button type="submit">Ir</button>
+      </div>
+    </form>
+    <div class="dias-calendario" role="region" aria-label="Fechas de las lecturas">
+      ${rows}${btn('refresh', 'Actualizar lecturas', 'refresh-cw', 'btn full')}
+    </div>`,
   );
-  el('pickday').onchange = (e) => {
-    if (fullDate(e.target.value)) follow('lecturas/' + e.target.value);
+  // El selector de iOS puede emitir varios cambios al mover sus ruedas.
+  // Navegamos únicamente al confirmar la fecha.
+  el('calendario-form').onsubmit = (event) => {
+    event.preventDefault();
+    const date = el('pickday').value;
+    if (fullDate(date)) follow('lecturas/' + date);
   };
 }
 

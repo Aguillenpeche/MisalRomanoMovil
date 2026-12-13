@@ -119,6 +119,25 @@ test('Las lecturas de un día no se presentan en otra fecha y los errores de red
   assert.deepEqual(psalm(lines), [{ r: 'Texto\nde respuesta' }, 'Estrofa']);
   assert.equal(lines[0].r, 'Texto');
 });
+test('Las flechas y la fecha preceden al título y no dependen de su extensión', () => {
+  for (const titulo of [
+    'Feria',
+    'Domingo de la Santísima Trinidad y una celebración de título largo',
+  ]) {
+    const markup = dayMarkup({
+      day: { titulo, lecturas: [] },
+      date: '2026-12-14',
+      today: '2026-12-14',
+    });
+    assert.match(
+      markup,
+      /class="dia-control"[\s\S]*Día anterior[\s\S]*date-button[\s\S]*Día siguiente[\s\S]*<h1>/,
+    );
+  }
+  const code = file('misal.js').toString();
+  assert.match(code, /el\('calendario-form'\)\.onsubmit/);
+  assert.doesNotMatch(code, /el\('pickday'\)\.onchange/);
+});
 test('Arranque sin red, módulos disponibles y aislamiento de las demás aplicaciones', async () => {
   const base = 'https://aguillenpeche.github.io/MisalRomanoMovil/';
   const data = new Map(),

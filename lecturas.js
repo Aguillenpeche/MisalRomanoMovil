@@ -97,7 +97,7 @@ export function dayMarkup({
 }) {
   const calendar = `<div class="dia-control">${tool('day', 'Día anterior', 'chevron-left', -1)}<button class="date-button" data-action="calendar" aria-haspopup="dialog">${formatDate(k, true)}${svg('chevron-down')}</button>${tool('day', 'Día siguiente', 'chevron-right', 1)}</div>`;
   const refresh = `<p class="lxr">${k !== today ? btn('today', 'Hoy', '', 'lxre') : ''}${btn('refresh', 'Volver a cargar las lecturas', '', 'lxre')}</p>`;
-  let html = `<header class="lxh"><p class="k">${k === today ? 'Lecturas de hoy' : 'Lecturas del día'}</p><h1>${escape(d?.titulo || 'Lecturas de la Misa')}</h1>${calendar}</header>`;
+  let html = `<header class="lxh"><p class="k">${k === today ? 'Lecturas de hoy' : 'Lecturas del día'}</p>${calendar}<h1>${escape(d?.titulo || 'Lecturas de la Misa')}</h1></header>`;
   if (!d)
     return (
       html +
