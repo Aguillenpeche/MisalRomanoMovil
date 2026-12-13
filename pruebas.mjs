@@ -536,3 +536,45 @@ test('Saltar manualmente en una lectura continua respeta la voz y descarta los e
   assert.equal(output[2].text, texts[2]);
   player.stop();
 });
+test('La fecha mostrada se actualiza al girar el selector sin abrir otra lectura', () => {
+  const script = file('misal.js').toString();
+  const fragment = script.slice(
+    script.indexOf('function calendar()'),
+    script.indexOf('async function refreshLock()'),
+  );
+  const listeners = {};
+  const elements = {
+    pickday: {
+      value: '2026-12-14',
+      addEventListener: (key, fn) => (listeners[key] = fn),
+    },
+    'valor-fecha': {},
+    'calendario-form': {},
+  };
+  const nav = [];
+  runInNewContext(fragment + '\ncalendar();', {
+    key: 'index',
+    today: '2026-12-14',
+    cache: {},
+    adjacent,
+    fullDate,
+    el: (id) => elements[id],
+    sheet: (_, html) => {
+      assert.match(html, /class="fecha-visible" aria-hidden="true"/);
+    },
+    btn: () => '',
+    formatDate: (x) => x,
+    svg: () => '',
+    preferred: () => null,
+    escape: (x) => x,
+    follow: (href) => nav.push(href),
+  });
+  assert.equal(elements['valor-fecha'].textContent, '14/12/2026');
+  elements.pickday.value = '2026-09-23';
+  listeners.input();
+  listeners.change();
+  assert.equal(elements['valor-fecha'].textContent, '23/09/2026');
+  assert.deepEqual(nav, []);
+  elements['calendario-form'].onsubmit({ preventDefault() {} });
+  assert.deepEqual(nav, ['lecturas/2026-09-23']);
+});

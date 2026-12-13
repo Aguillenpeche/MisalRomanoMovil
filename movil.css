@@ -218,13 +218,24 @@ html:not(.azul):not(.noche) .enmisa:not([aria-pressed='true']) {
   align-items: center;
 }
 .lxh .date-button {
-  min-height: 46px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
   width: 100%;
-  gap: 5px;
-  padding-inline: 3px;
+  padding: 0 18px;
   border-radius: 12px;
 }
+.date-button time {
+  display: block;
+  margin: 0;
+  line-height: 1.32;
+  text-wrap: balance;
+}
 .date-button .ico {
+  position: absolute;
+  right: 2px;
+  top: calc(50% - 7.5px);
   width: 15px;
   height: 15px;
 }
@@ -283,28 +294,71 @@ dialog:has(#pickday) .modal-content {
   align-items: center;
   gap: 10px;
 }
-#pickday {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  min-inline-size: 0;
-  max-inline-size: 100%;
+.campo-fecha {
+  position: relative;
   height: 48px;
+  min-width: 0;
+}
+.fecha-visible,
+#pickday {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   margin: 0;
-  padding: 0 12px;
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   color: var(--ink);
-  text-align: left;
-  font: 650 16px/1.35 var(--fu);
+  font: 650 16px/22px var(--fu);
   font-variant-numeric: tabular-nums;
 }
-#pickday::-webkit-date-and-time-value {
-  margin: 0;
-  text-align: left;
+.fecha-visible {
+  display: grid;
+  place-items: center;
+  padding-inline: 32px;
+  pointer-events: none;
 }
-#pickday::-webkit-datetime-edit {
+.fecha-visible .ico {
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+}
+#pickday {
+  cursor: pointer;
+  opacity: 0;
+  z-index: 1;
+}
+#pickday:focus-visible + .fecha-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#pickday:not(:focus-visible)::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0;
+  cursor: pointer;
+}
+/* Con teclado físico se pueden editar por separado el día, mes y año. */
+@media (hover: hover) and (pointer: fine) {
+  #pickday:focus-visible {
+    opacity: 1;
+    padding: 12px;
+  }
+  #pickday:focus-visible + .fecha-visible {
+    visibility: hidden;
+  }
 }
 .selector-dia button {
+  display: grid;
+  place-items: center;
   min-height: 48px;
   min-width: 58px;
   border: none;
@@ -608,6 +662,9 @@ dialog select {
   .lxh .dia-control {
     font-size: 14px;
     gap: 1px;
+  }
+  .lxh .date-button {
+    padding-inline: 3px;
   }
   .date-button .ico {
     display: none;

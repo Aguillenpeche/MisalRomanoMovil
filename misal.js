@@ -1067,7 +1067,10 @@ function calendar() {
     `<form id="calendario-form">
       <label for="pickday">Ir a una fecha</label>
       <div class="selector-dia">
-        <input type="date" id="pickday" value="${current}" min="1900-01-01" max="2099-12-31" required>
+        <div class="campo-fecha">
+          <input type="date" id="pickday" value="${current}" min="1900-01-01" max="2099-12-31" required>
+          <span class="fecha-visible" aria-hidden="true"><span id="valor-fecha"></span>${svg('calendar-days')}</span>
+        </div>
         <button type="submit">Ir</button>
       </div>
     </form>
@@ -1075,11 +1078,22 @@ function calendar() {
       ${rows}${btn('refresh', 'Actualizar lecturas', 'refresh-cw', 'btn full')}
     </div>`,
   );
+  // El campo nativo conserva la interacción y su etiqueta accesible.
+  // La fecha que se ve en el móvil se centra al margen del formato de iOS.
+  const input = el('pickday');
+  const displayDate = () => {
+    el('valor-fecha').textContent = input.value
+      ? input.value.split('-').reverse().join('/')
+      : 'dd/mm/aaaa';
+  };
+  input.addEventListener('input', displayDate);
+  input.addEventListener('change', displayDate);
+  displayDate();
   // El selector de iOS puede emitir varios cambios al mover sus ruedas.
   // Navegamos únicamente al confirmar la fecha.
   el('calendario-form').onsubmit = (event) => {
     event.preventDefault();
-    const date = el('pickday').value;
+    const date = input.value;
     if (fullDate(date)) follow('lecturas/' + date);
   };
 }
