@@ -1,3 +1,4 @@
+import { createMotion } from './movimiento.js';
 import { prepareText } from './texto.js';
 import {
   $,
@@ -12,7 +13,6 @@ import {
   link,
   clamp,
   now,
-  fromDate,
   adjacent,
   formatDate,
   fullDate,
@@ -89,11 +89,14 @@ const listPF = $$('.pref').map((n) => ({
 const listPE = [...routes.keys()]
   .filter((k) => k.startsWith('pe'))
   .map((href) => ({ href, label: title(href) }));
-function notice(t) {
-  const a = el('aviso');
-  a.textContent = t;
+function dismissNotice() {
   clearTimeout(timer);
-  timer = setTimeout(() => (a.textContent = ''), 3600);
+  el('aviso').textContent = '';
+}
+function notice(t) {
+  clearTimeout(timer);
+  el('aviso').textContent = t;
+  timer = setTimeout(dismissNotice, 3200);
 }
 function hide() {
   if (modal.open) modal.close();
@@ -101,6 +104,8 @@ function hide() {
   modal.replaceChildren();
 }
 function sheet(name, html) {
+  dismissNotice();
+  clearSelection();
   closePrefs();
   modal.innerHTML = `<div class="modal-header"><h2 id="modal-heading">${escape(name)}</h2>${tool('close', 'Cerrar', 'x')}</div><div class="modal-content">${html}</div>`;
   body.classList.add('modal-open');
@@ -128,8 +133,7 @@ const label = (s) => `<p class="smalltitle">${s}</p>`;
 
 const panel = el('ajustes'),
   aa = $('.aa'),
-  backLink = $('.bar .back'),
-  moreButton = $('.opciones');
+  backLink = $('.bar .back');
 const player = createPlayer({
   notice,
   scrollInto,
@@ -142,7 +146,15 @@ const installer = createInstaller({
   hide,
   cachedDates: () => Object.keys(cache).filter((k) => preferred(k)),
 });
-const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = createMotion(
+  window,
+  () => page,
+  () => {
+    updateBar();
+    registerPosition();
+  },
+);
+const { quiet, clearSelection } = motion;
 const jumpCard = (route, name, help) =>
   `<div class="list contextual"><a class="row" href="#${escape(route)}"><span class="t">${escape(name)}<small>${escape(help)}</small></span><span class="ch" aria-hidden="true">›</span></a></div>`;
 
@@ -411,27 +423,19 @@ function parse(h) {
   if (!routes.has(p)) return ['index', ''];
   return [p, a];
 }
-function scrollInto(n, flash = true) {
+function scrollInto(n, animate = false) {
   if (!n) return;
-  let dt = n.closest('details');
-  if (dt) dt.open = true;
-  const mini = $('nav.mini:not(.pfb)', page);
+  const details = n.closest('details');
+  if (details) details.open = true;
+  // Dejamos aire bajo la barra sin mostrar un fragmento del párrafo anterior.
+  const box = n.getBoundingClientRect();
+  const previous = n.previousElementSibling?.getBoundingClientRect();
+  const gap = previous?.height ? clamp(box.top - previous.bottom, 0, 18) : 18;
   const top =
     el('barra').getBoundingClientRect().height +
     (mini && n !== mini ? mini.offsetHeight : 0) +
-    14;
-  window.scrollTo(
-    0,
-    Math.max(
-      0,
-      Math.floor(window.scrollY + n.getBoundingClientRect().top - top),
-    ),
-  );
-  if (flash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    n.classList.remove('highlight');
-    n.classList.add('highlight');
-    setTimeout(() => n.classList.remove('highlight'), 2100);
-  }
+    gap;
+  motion.move(Math.ceil(window.scrollY + box.top - top), animate);
 }
 function point(n = atTop()) {
   let section = n?.closest('.lx,.pref');
@@ -441,10 +445,14 @@ function point(n = atTop()) {
       if (e.compareDocumentPosition(n) & 4) h = e;
   const prefix = key === 'lecturas' ? formatDate(selected) : title(key);
   const extra = h ? plain(h.textContent) : '';
+  const text = n && n !== h ? plain(n.textContent) : '';
   return {
     href: key + (n?.id ? '/' + n.id : key === 'lecturas' ? '/' + selected : ''),
     label: extra && extra !== prefix ? prefix + ' · ' + extra : prefix,
-    snippet: n ? plain(n.textContent).slice(0, 110) : '',
+    snippet:
+      text.length > 110
+        ? text.slice(0, 110).replace(/\s+\S*$/, '') + '…'
+        : text,
   };
 }
 function registerPosition() {
@@ -494,7 +502,7 @@ function measure() {
 }
 function atTop() {
   if (!points.length || window.scrollY < 12) return null;
-  const edge = el('barra').offsetHeight + (mini?.offsetHeight || 0) + 28;
+  const edge = el('barra').offsetHeight + (mini?.offsetHeight || 0) + 18;
   let left = 0,
     right = points.length;
   while (left < right) {
@@ -517,7 +525,7 @@ function updateBar() {
     el('focus').classList.toggle('retraido', canHide && delta > 0);
     lastY = scrollY;
   }
-  if (!mini || !entries.length) return;
+  if (motion.moving() || !mini || !entries.length) return;
   const limit = mini.getBoundingClientRect().bottom + 40;
   let target = entries[0][0];
   for (const [a, n] of entries) {
@@ -559,6 +567,9 @@ function persistPage() {
   );
 }
 function go(kind = 'back', restore = null) {
+  motion.cancel();
+  dismissNotice();
+  clearSelection();
   const [p, anchor] = parse(location.hash),
     oldKey = key;
   const legacy = p === 'lecturas' && /^lx\d+$/.test(anchor);
@@ -615,9 +626,9 @@ function go(kind = 'back', restore = null) {
   };
   place();
   const start = scrollY;
-  if (oldKey && p !== oldKey && !quiet()) {
+  if (oldKey && (p !== oldKey || p === 'lecturas') && !quiet()) {
     const style =
-      kind === 'tab'
+      kind === 'tab' || oldKey === p
         ? 'af-fundido'
         : kind === 'back'
           ? 'af-vuelve'
@@ -632,7 +643,7 @@ function go(kind = 'back', restore = null) {
   function finish() {
     if (ticket !== seq) return;
     if (Math.abs(scrollY - start) < 4 && target && restore == null)
-      scrollInto(target, true);
+      scrollInto(target, false);
     lastY = scrollY;
     readyPos = true;
     updateBar();
@@ -647,6 +658,9 @@ function go(kind = 'back', restore = null) {
 }
 function follow(h, kind = 'forward') {
   if (!validRoute(h)) return;
+  motion.cancel();
+  dismissNotice();
+  clearSelection();
   hide();
   closePrefs();
   const previous = location.hash.slice(1) || 'index';
@@ -659,11 +673,19 @@ function follow(h, kind = 'forward') {
       history.replaceState({ ...history.state, top: null }, '', '#' + h);
     else history.pushState({ from: previous, misal: true }, '', '#' + h);
   }
-  if (same && anchor && page.contains(el(anchor))) {
+  const repeatTab =
+    same &&
+    !anchor &&
+    kind === 'tab' &&
+    (to !== 'lecturas' || selected === today);
+  if (repeatTab || (same && anchor && page.contains(el(anchor)))) {
     player.stop();
-    scrollInto(el(anchor), true);
-    updateBar();
-    registerPosition();
+    if (repeatTab) motion.move(0, true);
+    else scrollInto(el(anchor), true);
+    if (!motion.moving()) {
+      updateBar();
+      registerPosition();
+    }
     return;
   }
   const pos =
@@ -673,6 +695,9 @@ function follow(h, kind = 'forward') {
   go(kind, pos);
 }
 function back() {
+  motion.cancel();
+  dismissNotice();
+  clearSelection();
   if (backLink.style.visibility === 'hidden') return;
   const h = backLink.hash.slice(1);
   if (window.top === window && history.state?.from?.split('/')[0] === h) {
@@ -827,7 +852,7 @@ function search() {
   field.addEventListener('input', update);
   update();
   field.focus();
-  field.select();
+  field.setSelectionRange(field.value.length, field.value.length);
 }
 function mark() {
   const item = point(),
@@ -843,10 +868,13 @@ function mark() {
   updateBar();
 }
 function saved() {
-  const rows = bookmarks.map(
-    (x, j) =>
-      `<div class="fila"><a href="#${escape(x.href)}">${escape(x.label)}<small>${escape(x.snippet)}</small></a>${tool('delete', 'Quitar marcador', 'trash-2', j)}</div>`,
-  );
+  const rows = bookmarks.map((x, j) => {
+    const excerpt =
+      x.snippet && !x.label.endsWith(' · ' + x.snippet) && x.snippet !== x.label
+        ? `<small>${escape(x.snippet)}</small>`
+        : '';
+    return `<div class="fila"><a href="#${escape(x.href)}">${escape(x.label)}${excerpt}</a>${tool('delete', 'Quitar marcador', 'trash-2', j)}</div>`;
+  });
   sheet(
     'Marcadores',
     (last ? label('Continuar leyendo') + link(last.href, last.label) : '') +
@@ -1054,6 +1082,7 @@ document.addEventListener('click', (e) => {
     }
     const fn = actions[b.dataset.action];
     if (fn) {
+      clearSelection();
       e.preventDefault();
       fn(b.dataset.value || '', b);
     }

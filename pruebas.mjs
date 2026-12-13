@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { createMotion } from './movimiento.js';
 import { runInNewContext } from 'node:vm';
 import { routeInfo } from './rutas.js';
 import { chooseDay, dayMarkup, merge, psalm } from './lecturas.js';
@@ -154,4 +155,112 @@ test('Arranque sin red, módulos disponibles y aislamiento de las demás aplicac
       request: new Request(path),
       respondWith: () => assert.fail('Fuera de alcance'),
     });
+});
+
+function reader() {
+  let reduced = false,
+    callback,
+    id = 0,
+    fadeCount = 0,
+    arrivals = 0;
+  const events = {};
+  const selection = {
+    isCollapsed: false,
+    removeAllRanges() {
+      this.isCollapsed = true;
+    },
+  };
+  const page = {
+    animate() {
+      fadeCount++;
+      return { cancel() {} };
+    },
+  };
+  const view = {
+    document: { documentElement: { scrollHeight: 5000 } },
+    innerHeight: 800,
+    scrollY: 100,
+    getSelection: () => selection,
+    matchMedia: () => ({ matches: reduced }),
+    performance: { now: () => 0 },
+    scrollTo(x, y) {
+      this.scrollY = y;
+    },
+    requestAnimationFrame(fn) {
+      callback = fn;
+      return id++;
+    },
+    cancelAnimationFrame() {
+      callback = null;
+    },
+    addEventListener(type, fn) {
+      events[type] = fn;
+    },
+  };
+  return {
+    motion: createMotion(
+      view,
+      () => page,
+      () => arrivals++,
+    ),
+    view,
+    events,
+    selection,
+    tick: (time) => callback?.(time),
+    reduce: () => {
+      reduced = true;
+    },
+    fades: () => fadeCount,
+    arrivals: () => arrivals,
+  };
+}
+test('El salto corto es gradual, llega al destino y admite interrupciones táctiles', () => {
+  const r = reader();
+  r.motion.move(600, true);
+  assert(r.motion.moving());
+  r.tick(145);
+  assert.equal(r.view.scrollY, 350);
+  r.tick(290);
+  assert.equal(r.view.scrollY, 600);
+  assert.equal(r.arrivals(), 1);
+  assert(!r.motion.moving());
+  r.motion.move(120, true);
+  r.tick(90);
+  const position = r.view.scrollY;
+  r.events.touchstart();
+  r.tick(310);
+  assert.equal(r.view.scrollY, position);
+  assert(!r.motion.moving());
+  assert.equal(r.arrivals(), 1);
+});
+test('Un salto largo no recorre capítulos y respeta la reducción de movimiento', () => {
+  const r = reader();
+  r.motion.move(9000, true);
+  assert.equal(r.view.scrollY, 4200);
+  assert.equal(r.fades(), 1);
+  assert(!r.motion.moving());
+  r.reduce();
+  r.motion.move(-100, true);
+  r.motion.move(330, true);
+  assert.equal(r.view.scrollY, 330);
+  assert.equal(r.fades(), 1);
+  assert(!r.motion.moving());
+});
+test('Al navegar se limpia la selección y se conservan los textos del índice', () => {
+  const r = reader();
+  r.motion.clearSelection();
+  assert(r.selection.isCollapsed);
+  const portada = html.slice(
+    html.indexOf('id="p-index"'),
+    html.indexOf('id="p-prefacios"'),
+  );
+  for (const frase of [
+    'Oración de los fieles',
+    'Oración después de la comunión',
+  ])
+    assert(portada.includes(frase));
+  assert.doesNotMatch(
+    file('misal.js').toString(),
+    /classList\.add\(['"]highlight['"]/,
+  );
 });

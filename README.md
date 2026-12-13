@@ -28,8 +28,8 @@ Los marcadores, los ajustes, la posición y las lecturas se guardan en el navega
 
 ## Código y pruebas
 
-El proyecto es estático y utiliza módulos JavaScript nativos. Los estilos originales están en `misal.css` y los ajustes de usabilidad en `movil.css`. La navegación está en `misal.js` y `rutas.js`. El tratamiento de las lecturas, el texto, la voz y la instalación se separa en `lecturas.js`, `texto.js`, `voz.js` e `instalacion.js`.
+El proyecto es estático y utiliza módulos JavaScript nativos. Los estilos originales están en `misal.css` y los ajustes de usabilidad en `movil.css`. La navegación está en `misal.js` y `rutas.js`. El módulo `movimiento.js` gestiona los desplazamientos y respeta el ajuste de reducción de movimiento del dispositivo. El tratamiento de las lecturas, el texto, la voz y la instalación se separa en `lecturas.js`, `texto.js`, `voz.js` e `instalacion.js`.
 
-Para desarrollar, sirve la raíz del proyecto mediante HTTPS o un servidor local. Para ejecutar las pruebas usa `node --test pruebas.mjs` con Node 24. Las pruebas incluyen una comparación de la huella SHA-256 del bloque litúrgico con la edición original, comprobaciones de enlaces, fechas, fuentes y una simulación sin red.
+Para desarrollar, sirve la raíz del proyecto mediante HTTPS o un servidor local. Para ejecutar las pruebas usa `node --test pruebas.mjs` con Node 24. Las pruebas incluyen una comparación de la huella SHA-256 del bloque litúrgico con la edición original, comprobaciones de enlaces, desplazamientos, fechas y fuentes, y una simulación sin red.
 
 La rama `gh-pages` publica la raíz en GitHub Pages. Para actualizar la app, revisa la lista de recursos y cambia el identificador de versión de `sw.js` al cambiar los archivos de la aplicación. Tras verificar los cambios en `main`, avanza `gh-pages` al mismo commit. La actualización se aplica al volver a abrir la app. El servicio sin conexión limita sus archivos y su limpieza al directorio de este misal.
