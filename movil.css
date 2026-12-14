@@ -1519,10 +1519,6 @@ textarea,
 .tabs a.on::before {
   top: -6px;
 }
-/* Menos hueco bajo las pestañas, respetando la barra de inicio del iPhone */
-.tabs {
-  padding-bottom: max(6px, calc(env(safe-area-inset-bottom) - 12px));
-}
 /* Degradado en el borde derecho para indicar que las secciones se deslizan */
 nav.mini:not(.pfb) ol {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
