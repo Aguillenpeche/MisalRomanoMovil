@@ -1,14 +1,18 @@
-# Propio de la misa · Prueba de Adviento
+# Misal Romano · Ciclos A, B y C
 
-Prueba independiente del sábado 19 y del IV Domingo de Adviento, 20 de diciembre de 2026. La misa vespertina del sábado corresponde al domingo. El propio se consulta en línea. Las versiones de las dos fichas se comprueban antes de intercalar sus cinco partes en la guía. Si la fuente ha cambiado, la guía conserva el Ordinario. La prueba no registra ningún servicio de instalación ni comparte sus preferencias con el Misal habitual.
+En la portada, entra en **Propio de la misa → Ciclos A, B y C**. Elige un tiempo litúrgico o busca una celebración. Puedes ver todo, solo el propio o solo las lecturas. El cambio de ciclo en la consulta conserva la fecha de la misa del día. Para comparar, abre el [III Domingo de Pascua](https://aguillenpeche.github.io/MisalRomanoMovil/prueba-propio/#celebracion/B-p3).
 
-En **Aa → Propio de la misa** puedes mostrar u ocultar las dos antífonas y las tres oraciones del día. La opción viene activada y se guarda en este dispositivo. Las lecturas siguen disponibles en ambos casos.
+En **Aa → Propio de la misa** puedes mostrar u ocultar las dos antífonas y las tres oraciones. La opción viene activada y se guarda en el dispositivo. Las lecturas y el acceso a los ciclos desde Lecturas siguen disponibles en ambos casos.
 
-## Fuentes
+## Calendario y fuentes
 
-- [Calendario de la CEE](https://www.conferenciaepiscopal.es/wp-content/uploads/2026/11/Calendario%20Liturgico%202026-2027.pdf#page=45).
-- Misal Romano © Conferencia Episcopal Española. Las dos transcripciones se consultan en Textos para la Liturgia al abrir la prueba con la opción activada. Cada formulario enlaza a su ficha de origen. Se han corregido dos erratas y se ha desarrollado el final de las colectas.
-- Las lecturas proceden de las fuentes de la aplicación, incluida la edición de La Misa de cada día.
+- El calendario de España determina el ciclo al empezar el Adviento. Para 2026–2027 se han comprobado las 364 fechas, desde el 29 de noviembre de 2026 hasta el 27 de noviembre de 2027, incluidos los 52 domingos. Hay 362 formularios diarios de cinco partes. El Viernes Santo tiene su celebración de la Pasión y la Vigilia pascual comienza con la liturgia de la luz. Para estos dos días se ofrece una consulta específica. El calendario propio de cada diócesis o parroquia queda fuera de esta prueba.
+- [Leccionario de la Conferencia Episcopal Española](https://www.conferenciaepiscopal.es/liturgia-en-espanol/). La consulta usa 68 documentos por ciclo y seis del santoral. Cada ficha enlaza el PDF de la CEE. Las lecturas diarias guardadas en el Misal tienen prioridad en la guía.
+- El propio del Misal Romano © Conferencia Episcopal Española se consulta en línea en las transcripciones de Textos para la Liturgia. Las fuentes se enlazan al pie. Algunas memorias remiten al Común. Cuando corresponde, se toma la colecta del santo, las antífonas del Común y las otras oraciones propias o de la feria. Estas combinaciones se limitan a las fechas comprobadas del calendario 2026–2027. El 29 de julio se usa el [formulario de la CEE](https://www.conferenciaepiscopal.es/wp-content/uploads/2023/12/CLP-y-salmos-responsoriales-2023-2024_internet.pdf#page=386).
+- Para la variante de comunión del III Domingo de Pascua se sigue el ciclo. En los domingos III, IV y V de Cuaresma se tiene en cuenta el Evangelio y se permite consultar el ciclo A. Se han corregido algunas erratas y desarrollado la conclusión abreviada de las colectas que terminan en «Por nuestro Señor Jesucristo».
+- La aplicación comprueba la integridad de cada documento antes de utilizarlo. Una comprobación técnica no certifica la exactitud litúrgica de la transcripción. Si la fuente cambia o no se puede abrir, se conserva la guía disponible y se ofrece un enlace al original o la posibilidad de reintentar.
+
+La prueba necesita conexión para consultar los textos nuevos. No registra un servicio de instalación ni comparte sus preferencias con el Misal habitual.
 
 ## Reproducir la prueba
 
