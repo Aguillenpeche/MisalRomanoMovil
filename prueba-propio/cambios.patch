@@ -1,0 +1,693 @@
+diff --git a/react/pruebas/propio.test.mjs b/react/pruebas/propio.test.mjs
+new file mode 100644
+index 0000000..fa36ebd
+--- /dev/null
++++ b/react/pruebas/propio.test.mjs
+@@ -0,0 +1,38 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { buildSync } from 'esbuild';
++const { outputFiles } = buildSync({
++  stdin: { contents: "export * from './src/guia.ts'; export * from './src/insertar.ts'; export * from './src/propio.ts'; export * from './src/calendario.ts';", resolveDir: process.cwd() },
++  bundle: true, format: 'esm', write: false, define: { 'process.env.NODE_ENV': '"production"' }
++});
++const { insertar, contenido, texto, sabado, domingo, separar, partes, ordinario, diaLiturgico } =
++  await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
++const libro=JSON.parse(readFileSync('src/generado/libro.json','utf8'));
++const base=['c02','c03','c04','c05','c06'].flatMap(id=>contenido(libro.chapters[id]));
++const textos=partes.map((_,i)=>({texto:'Texto de ensayo '+i,cita:i%3===0?'Cita de prueba':''}));
++test('Se intercalan exactamente cinco partes en el orden de celebración',()=>{
++  const antes=JSON.stringify(base);
++  const nodos=insertar(base,textos);
++  assert.deepEqual(nodos.filter(n=>n[1].className==='propio-tit').map(texto),partes.map(x=>x[1]));
++  const ids=nodos.map(n=>n[1].id).filter(Boolean);
++  assert.equal(new Set(ids).size,ids.length);
++  const orden=['antifona-entrada','c02-h1','c02-h5','texto-c02-h5','t-c02-45','c03-h1','t-c04-17','sobre-ofrendas','t-c04-18','t-c04-19','l05-prefacio','t-c05-37','antifona-comunion','t-c05-38','c05-h5','t-c05-47','texto-c05-h5','t-c05-48'];
++  let ultimo=-1;
++  for(const id of orden) { assert.ok(ids.indexOf(id)>ultimo, id); ultimo=ids.indexOf(id); }
++  assert.equal(JSON.stringify(base),antes);
++});
++test('El Ordinario se conserva si el formulario está ausente o incompleto',()=>{
++  assert.equal(insertar(base),base); assert.equal(insertar(base,textos.slice(1)),base);
++  assert.throws(()=>separar('Sin datos',domingo));
++  assert.throws(()=>separar('Adviento<br>19 de diciembre<br>Antífona de entrada',sabado));
++  assert.throws(()=>separar('Adviento<br>19 de diciembre<br>Antífona de entrada',domingo));
++});
++test('Credo y lecturas corresponden al formulario seleccionado',()=>{
++  for(const [dia,credo,n] of [[sabado,false,3],[domingo,true,4]]){
++    const ficha=diaLiturgico(dia);
++    assert.deepEqual(ordinario(dia,ficha),{credo,gloria:false});
++    assert.equal(ficha.citas.length,n);
++    assert.equal(ficha.prefacios[0],'pf01/pf-adv2');
++  }
++});
+diff --git a/react/src/dias.ts b/react/src/dias.ts
+index ac6ba44..1a2fe23 100644
+--- a/react/src/dias.ts
++++ b/react/src/dias.ts
+@@ -1,6 +1,8 @@
+ import { useCallback, useEffect, useRef, useState } from 'react';
++import { sabado, domingo, cargar } from './propio';
++import { leerDia } from './lecturasPrueba';
+ import { now } from './lectura/utilidades.js';
+-import { feed, merge, chooseDay, resultadoLecturas } from './lectura/lecturas.js';
++import { merge, chooseDay, resultadoLecturas } from './lectura/lecturas.js';
+ import { keep, read, type Days, type Position, type Day } from './modelo';
+ 
+ export function useDays(notify: (text: string) => void) {
+@@ -16,17 +18,28 @@ export function useDays(notify: (text: string) => void) {
+       const timeout = setTimeout(() => controller.abort(), 11000);
+       setLoading(true);
+       try {
+-        const response = await fetch(import.meta.env.VITE_LECTURAS_URL || feed, {
+-          cache: 'no-store',
+-          credentials: 'omit',
+-          signal: controller.signal,
+-        });
+-        if (!response.ok) throw Error('Lecturas no disponibles');
+-        const data = await response.json();
+         const saved = read<Days>('dias', {});
++        const data = { dias: {} as Days };
++        const ensayo = [sabado, domingo].map(async k => {
++          if (saved[k]?.mcd && !manual) return;
++          const mcd = await leerDia(k,controller.signal);
++          data.dias[k] = { ...mcd, ...data.dias[k], mcd };
++        });
++        const publicado = fetch('https://aguillenpeche.github.io/MisalRomano/lecturas.json', {
++          cache: 'no-store', credentials: 'omit', signal: controller.signal,
++        }).then(async r => {
++          if (!r.ok) return;
++          const otras = (await r.json()).dias || {};
++          for (const [k,v] of Object.entries(otras as Days)) {
++            const mcd = data.dias[k]?.mcd || v?.mcd;
++            data.dias[k] = { ...v, mcd };
++          }
++        });
++        await Promise.allSettled([...ensayo, publicado]);
++        if (controller.signal.aborted && request.current !== controller) return;
+         merge(saved, data, true, read<Position[]>('marcas', []));
+         updated.current = Date.now();
+-        if (!controller.signal.aborted) {
++        if (request.current === controller) {
+           const stored = keep('dias', saved);
+           setDays((current) => (JSON.stringify(saved) === JSON.stringify(current) ? current : saved));
+           if (!stored) notify('No hay espacio para guardar las lecturas sin conexión.');
+@@ -52,7 +65,10 @@ export function useDays(notify: (text: string) => void) {
+       if (current !== today || Date.now() - updated.current > 15 * 60 * 1000) void refresh();
+     };
+     const online = () => void refresh();
+-    if (!updated.current) online();
++    if (!updated.current) {
++      online();
++      for (const k of [sabado, domingo]) void cargar(k).catch(() => {});
++    }
+     document.addEventListener('visibilitychange', resume);
+     window.addEventListener('online', online);
+     const interval = setInterval(resume, 60000);
+diff --git a/react/src/insertar.ts b/react/src/insertar.ts
+new file mode 100644
+index 0000000..6209308
+--- /dev/null
++++ b/react/src/insertar.ts
+@@ -0,0 +1,38 @@
++import { partes, type Formulario } from './propio';
++import type { Bloque } from './guia';
++
++function texto(id: string, clase: string, cuerpo: string): Bloque {
++  return ['p',{ id, className: clase },[cuerpo]];
++}
++
++// Los ID del libro se mantienen para los marcadores, la voz y las respuestas.
++export function insertar(lineas: Bloque[], formulario?: Formulario): Bloque[] {
++  if (!formulario || formulario.length !== 5) return lineas;
++  function pieza(i:number) {
++    const [id,nombre] = partes[i];
++    const {texto: cuerpo,cita} = formulario![i];
++    const salida:Bloque[] = [];
++    if(i!==1 && i!==4) salida.push(['h2',{id,className:'propio-tit'},[nombre]]);
++    if(cita) salida.push(texto('ref-'+id,'cita propio-ref',cita));
++    salida.push(texto('texto-'+id, 'tx propio-texto' + (cita ? ' antifona' : ''), cuerpo));
++    return salida;
++  }
++  return lineas.flatMap<Bloque>((n) => {
++    switch (n[1].id) {
++      case 't-c02-0':
++        return [...pieza(0),texto('t-c02-0','rub','El sacerdote besa el altar.')];
++      case 'c02-h5': case 'c05-h5':
++        return [[n[0],{...n[1],className:'propio-tit'},n[2]]];
++      case 't-c02-44':
++        return [[n[0], n[1], [n[2][0], 'Oremos.']], ...pieza(1)];
++      case 't-c04-18':
++        return pieza(2).map(b=>b[1].id==='texto-sobre-ofrendas'
++          ? [b[0],{...b[1],id:'t-c04-18'},b[2]] as Bloque : b);
++      case 't-c05-38':
++        return [...pieza(3), n];
++      case 't-c05-47':
++        return [n,...pieza(4)];
++      default: return [n];
++    }
++  });
++}
+diff --git a/react/src/lecturasPrueba.ts b/react/src/lecturasPrueba.ts
+new file mode 100644
+index 0000000..58ea4a2
+--- /dev/null
++++ b/react/src/lecturasPrueba.ts
+@@ -0,0 +1,54 @@
++import type { Day, Verse } from './modelo';
++import { sabado, domingo } from './propio';
++
++// La tarea diaria del repositorio aún puede carecer de la lectura de mañana.
++// Usar la misma fuente pública que lecturas.py para estos dos días concretos.
++const direccion = 'https://gxvchjojub.execute-api.eu-west-1.amazonaws.com/production/getmissafreecontent?lang=es&day=';
++const referencias: Record<string, string[]> = {
++  [sabado]: ['Jue 13,2-7.24-25a','Sal 70','Lc 1,5-25'],
++  [domingo]: ['2Sam 7,1-5.8b-12.16','Sal 88','Rom 16,25-27','Lc 1,26-38'],
++};
++const esquema = [
++  ['lectura#0','Primera lectura'],
++  ['salm','Salmo responsorial'],
++  ['lectura#1','Segunda lectura'],
++  ['evangeli','Evangelio'],
++];
++function limpio(h:string) {
++  const texto = document.createElement('textarea');
++  texto.innerHTML = h.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/</g,'&lt;');
++  return texto.value.replace(/[^\S\n]+/g,' ').trim();
++}
++export async function leerDia(fecha:string,signal:AbortSignal):Promise<Day> {
++  const ref = referencias[fecha];
++  if (!ref) throw Error('Fecha fuera de la prueba');
++  const r = await fetch(direccion+fecha,{credentials:'omit',signal,referrerPolicy:'no-referrer'});
++  if(!r.ok) throw Error('Respuesta no disponible');
++  const d = await r.json();
++  const lecturas: Day['lecturas'] = [];
++  for(const [id,tipo] of esquema) {
++    if (fecha === sabado && id === 'lectura#1') continue;
++    const dato = d[id];
++    if (dato?.cita !== ref[lecturas.length] || typeof dato.text !== 'string')
++      throw Error('Lectura distinta de la prevista');
++    const lineas = Array.from((dato.text as string).matchAll(/<p\b[^>]*>(.*?)<\/p>/gis),m=>limpio(m[1])).filter(Boolean);
++    const salmo = id==='salm';
++    const cita = salmo ? dato.cita : lineas.shift()?.replace(/:$/,'')+' ('+dato.cita.replace(/^[\d\s]*[A-Za-z]+\s*/, '')+')';
++    const texto:Verse[]=[];
++    let respuesta='';
++    for(const l of lineas){
++      if(!salmo) { texto.push(l);continue; }
++      if(!respuesta && /^R\.\s+/.test(l)){
++        respuesta=l.replace(/^R\.\s+/,'');
++        texto.push({r:respuesta});
++        continue;
++      }
++      const verso = l.replace(/\s*R\.$/,'').trim();
++      if(verso) texto.push(verso);
++      if(verso!==l && respuesta) texto.push({r:respuesta});
++    }
++    if(!texto.length || (salmo && !respuesta)) throw Error('Texto incompleto');
++    lecturas.push({tipo,cita,texto,fin:salmo ? '' : id==='evangeli'?'Palabra del Señor.':'Palabra de Dios.'});
++  }
++  return { titulo:limpio(d.day_title),lecturas };
++}
+diff --git a/react/src/main.tsx b/react/src/main.tsx
+index 4152419..109e9b4 100644
+--- a/react/src/main.tsx
++++ b/react/src/main.tsx
+@@ -6,6 +6,7 @@ import './react.css';
+ import './copias.css';
+ import './guiada.css';
+ import './color-app.css';
++import './propio.css';
+ import { Guiada } from './ui/Guiada';
+ import { referido } from './guia';
+ import { Copias } from './Copias.jsx';
+@@ -314,12 +315,6 @@ function App() {
+         <Button action={() => open('copias')} icon="clock-3" style="indice-link abrir-copias">
+           Copias de seguridad
+         </Button>
+-        <Button action={() => open('install')} icon="download">
+-          Instalación y uso sin conexión
+-        </Button>
+-        <Button action={buscarVersion} icon="refresh-cw">
+-          Buscar actualización
+-        </Button>
+       </>
+     );
+   }
+@@ -411,7 +406,7 @@ function App() {
+               subtitle={subtitle}
+               liturgia={liturgia}
+               open={open}
+-              installed={app.installed}
++              installed={true}
+               last={nav.last.current}
+             />
+           ) : guided ? (
+diff --git a/react/src/modelo.ts b/react/src/modelo.ts
+index 17d058a..11c17e6 100644
+--- a/react/src/modelo.ts
++++ b/react/src/modelo.ts
+@@ -68,7 +68,7 @@ export function parseRoute(hash: string, today: string) {
+   };
+ }
+ export type Route = ReturnType<typeof parseRoute>;
+-export const prefix = 'misal-react-1:' + new URL('./', location.href).pathname + ':';
++export const prefix = 'misal-prueba-propio:' + new URL('./', location.href).pathname + ':';
+ export function read<T>(key: string, fallback: T): T {
+   try {
+     return JSON.parse(localStorage.getItem(prefix + key) ?? 'null') ?? fallback;
+diff --git a/react/src/propio.css b/react/src/propio.css
+new file mode 100644
+index 0000000..13ed971
+--- /dev/null
++++ b/react/src/propio.css
+@@ -0,0 +1,51 @@
++.muestra-propio .sello-prueba {
++  font:750 12px/1.2 var(--fu);
++  color:var(--app);background:var(--tint);
++  border-radius:20px;padding:6px 12px;letter-spacing:.01em;
++}
++.muestra-propio .fecha-muestra {
++  background:var(--tint);color:var(--app);display:flex;flex-direction:column;
++  align-items:center;justify-content:center;flex:none;width:44px;height:48px;
++  border-radius:12px;font:800 19px/1.05 var(--fu);
++}
++.muestra-propio .fecha-muestra small {
++  margin:2px 0 0;color:inherit;text-transform:uppercase;letter-spacing:.09em;
++  font:760 10px/1.1 var(--fu);
++}
++.mensual .acceso-propio {width:100%;margin:12px 0;}
++#p-guia .selector-propio {margin:14px 0 20px;}
++.dias-propio {
++  display:flex;margin:0 auto 9px;max-width:380px;gap:4px;padding:4px;
++  background:var(--banner);border-radius:15px;
++}
++#p-guia .dias-propio button {
++  flex:1;min-width:0;padding:7px 3px;min-height:40px;
++  color:var(--soft);border-radius:11px;font:720 14px/1.25 var(--fu);
++}
++#p-guia .dias-propio button[aria-pressed=true] {
++  background:var(--card);color:var(--app);box-shadow:0 1px 5px #2420311c;
++}
++#p-guia .nota-propio {
++  font:560 13px/1.45 var(--fu);text-align:center;text-wrap:balance;color:var(--soft)
++}
++#p-guia .nota-propio button,#p-guia .nota-propio a {
++  display:inline-flex;align-items:center;font:700 14px var(--fu);min-height:44px;padding:4px 11px;color:var(--app);
++}
++#p-guia .guia-misa h2.propio-tit {
++  margin:1.55em 0 .6em;padding:0;text-align:left;color:var(--app);
++  font:800 clamp(18px,1.08rem,26px)/1.24 var(--fu);letter-spacing:-.03em;
++  text-wrap:balance;
++}
++#p-guia .guia-misa h2.propio-tit::before,#p-guia .guia-misa h2.propio-tit::after {display:none;}
++#p-guia .guia-misa p.propio-ref {
++  margin:-.22rem 0 .56rem;color:var(--soft);text-align:left;
++  font:640 max(14px,.78rem)/1.4 var(--fu);
++}
++#p-guia .guia-misa .propio-texto {margin:.55rem 0 .9rem;}
++#p-guia .guia-misa .antifona {
++  border-inline-start:3px solid var(--app);
++  padding-left:15px;line-height:var(--tlh);font-weight:550;
++}
++.momentos button.mom-propio:not(.btn,.tool,.iniciar-guia) { color:var(--app); background:var(--tint); font-weight:760; }
++#p-guia .fuente-propio {display:grid;gap:6px;text-align:center;padding:1.5rem 0;font:540 12px/1.4 var(--fu);color:var(--soft);}
++#p-guia .fuente-propio a {color:var(--app);font-weight:720;}
+diff --git a/react/src/propio.ts b/react/src/propio.ts
+new file mode 100644
+index 0000000..e3a5913
+--- /dev/null
++++ b/react/src/propio.ts
+@@ -0,0 +1,130 @@
++import { useState, useEffect } from 'react';
++
++// Prueba acotada al calendario de España de 2026. La misa vespertina
++// del 19 usa la misma celebración, lecturas y prefacio que el día 20.
++export const sabado = '2026-12-19';
++export const domingo = '2026-12-20';
++const blog = 'https://textosparalaliturgia.blogspot.com/';
++interface Fuente {
++  id: string;
++  enlace: string;
++  titulo: string;
++  revision: string;
++}
++export const fuentes: Record<string, Fuente> = {
++  [sabado]: {
++    id: '7600566393288115141',
++    enlace: blog + '2017/11/misal-romano-tercera-edicion-19-de.html',
++    titulo: '19 de diciembre',
++    revision: 'bd13dad31299a14a56fd03e0b74f15d28fb686bca340017e2344ec6711227e31',
++  },
++  [domingo]: {
++    id: '2415089139314102937',
++    enlace: blog + '2017/11/misal-romano-tercera-edicion-iv-domingo.html',
++    titulo: 'IV DOMINGO DE ADVIENTO',
++    revision: '237da8c4f1d4d722626ffed35d90e0ab082004be6e783b250ace6e2310deeb7a',
++  },
++};
++export const partes = [
++  ['antifona-entrada', 'Antífona de entrada'],
++  ['c02-h5', 'Oración colecta'],
++  ['sobre-ofrendas', 'Oración sobre las ofrendas'],
++  ['antifona-comunion', 'Antífona de comunión'],
++  ['c05-h5', 'Oración después de la comunión'],
++] as const;
++export type Pieza = { texto: string; cita?: string };
++export type Formulario = Pieza[];
++
++export function separar(texto: string, dia: string): Formulario {
++  const filas = texto.replace(/<br\s*\/?>|<\/div>/gi, '\n')
++    .replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ')
++    .split(/\n/).map(x => x.replace(/\s+/g,' ').trim()).filter(Boolean);
++  if (!fuentes[dia] || filas[1] !== fuentes[dia].titulo) throw Error('Fecha distinta');
++  const indices = partes.map(([,titulo]) => filas.findIndex(x => x.startsWith(titulo)));
++  if (indices.some((p,i) => p < 2 || (i > 0 && p <= indices[i-1])))
++    throw Error('El formulario está incompleto');
++  return indices.map((pos,i) => {
++    const cita = filas[pos].slice(partes[i][1].length).trim();
++    const cuerpo = filas.slice(pos + 1, indices[i+1]);
++    const rubrica = cuerpo.findIndex(x => /^(No se dice|Se dice|Prefacio |Se puede |©)/i.test(x));
++    const linea = cuerpo.slice(0, rubrica === -1 ? undefined : rubrica).join(' ')
++      .replace(/^([A-ZÑÁÉÍÓÚ])([A-ZÑÁÉÍÓÚ]+)/,(_,a,b) => a + b.toLocaleLowerCase('es'));
++    if (linea.length < 36 || (i === 0 || i === 3) !== Boolean(cita))
++      throw Error('Falta parte del texto');
++    // Dos erratas de transcripción. Desarrollo de la conclusión de la colecta
++    // según el formulario de la CEE para una oración dirigida al Padre.
++    // www.conferenciaepiscopal.es/wp-content/uploads/2025/03/SUBSIDIO-LITURGICO-DIA-DEL-SEMINARIO.pdf#page=5
++    return { cita, texto: linea.replace('por el anuncia del ángel','por el anuncio del ángel')
++      .replace('El, que vive y reina','Él, que vive y reina')
++      .replace(/(Por nuestro Señor Jesucristo)\.$/, '$1, tu Hijo, que vive y reina contigo en la unidad del Espíritu Santo y es Dios por los siglos de los siglos.') };
++  });
++}
++
++// El servicio público ofrece JSONP, no CORS. El script SOLO se ejecuta en
++// un marco opaco, sin permisos del origen de la aplicación. La ficha nunca
++// entra en el DOM. Se acepta solo la versión contrastada de cada formulario.
++async function consultar(dia: string): Promise<Formulario> {
++  const f = fuentes[dia];
++  const html = await new Promise<string>((resolve, reject) => {
++    const marco = document.createElement('iframe');
++    marco.hidden = true;
++    marco.title = 'Consulta de la fuente litúrgica';
++    marco.setAttribute('sandbox','allow-scripts');
++    marco.setAttribute('referrerpolicy','no-referrer');
++    const url = blog + 'feeds/posts/default/' + f.id + '?alt=json-in-script&amp;callback=recibir';
++    const limpiar = () => {
++      clearTimeout(reloj);
++      window.removeEventListener('message', recibir);
++      marco.remove();
++    };
++    const fallo = () => { limpiar(); reject(Error('Fuente no disponible')); };
++    const reloj = window.setTimeout(fallo, 18000);
++    function recibir(ev: MessageEvent) {
++      if (ev.source !== marco.contentWindow || ev.origin !== 'null') return;
++      const t = ev.data?.contenido;
++      if (ev.data?.id !== f.id || typeof t !== 'string' || t.length > 12000) return fallo();
++      limpiar();
++      resolve(t);
++    }
++    window.addEventListener('message', recibir);
++    marco.srcdoc = '<meta name="referrer" content="no-referrer">' +
++      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' ' + blog + 'feeds/posts/default/' + f.id + '; base-uri \'none\'; form-action \'none\'">' +
++      '<script>function recibir(x){parent.postMessage({id:x.entry.id.$t.split("post-").pop(),contenido:x.entry.content.$t},"*")}<\/script>' +
++      '<script referrerpolicy="no-referrer" src="' + url + '" onerror="parent.postMessage({},\'*\')"><\/script>';
++    document.body.appendChild(marco);
++  });
++  const suma = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(html));
++  const revision = [...new Uint8Array(suma)].map(v=>v.toString(16).padStart(2,'0')).join('');
++  if (revision !== f.revision) throw Error('La fuente ha cambiado');
++  return separar(html,dia);
++}
++
++const guardados = new Map<string, Formulario>();
++const peticiones = new Map<string, Promise<Formulario>>();
++export function cargar(dia:string) {
++  const anterior = guardados.get(dia);
++  if (anterior) return Promise.resolve(anterior);
++  const pendiente = peticiones.get(dia);
++  if (pendiente) return pendiente;
++  const nueva = consultar(dia).then(datos => {
++    guardados.set(dia, datos);
++    return datos;
++  }).finally(() => peticiones.delete(dia));
++  peticiones.set(dia, nueva);
++  return nueva;
++}
++export function usePropio(dia:string) {
++  const [,refrescar] = useState(0);
++  const [fallo, fallar] = useState('');
++  const [intento, repetir] = useState(0);
++  const datos = guardados.get(dia);
++  const fuente = fuentes[dia];
++  useEffect(() => {
++    if (!fuente || datos) return;
++    let visible = true;
++    cargar(dia).then(() => { if (visible) refrescar(i => i+1); })
++      .catch(() => { if (visible) fallar(dia); });
++    return () => { visible = false; };
++  },[dia,datos,fuente,intento]);
++  return { datos, fuente, error: fallo === dia && !datos, reintentar: () => { fallar(''); repetir(i => i+1); } };
++}
+diff --git a/react/src/ui/Guiada.tsx b/react/src/ui/Guiada.tsx
+index d224ae8..1171304 100644
+--- a/react/src/ui/Guiada.tsx
++++ b/react/src/ui/Guiada.tsx
+@@ -9,6 +9,8 @@ import { scrollInto } from '../navegacion';
+ import { Dialogo } from './dialogos';
+ import { BuscadorPrefacios, prefacios } from './Prefacios';
+ import { Icon } from './elementos';
++import { partes, usePropio, sabado, domingo } from '../propio';
++import { insertar } from '../insertar';
+ 
+ // En la guía se reutilizan los textos del libro sin alterar el original.
+ const [ritos, palabra, mesa, comunion, final] = ['c02', 'c03', 'c04', 'c05', 'c06'].map((id) =>
+@@ -157,6 +159,25 @@ export function Guiada({
+   close,
+ }: Props) {
+   const root = useRef<HTMLDivElement>(null);
++  const formulario = usePropio(date);
++  // Si llega el formulario después de haber empezado a leer, no desplazar
++  // el párrafo visible al insertar las oraciones anteriores.
++  const objetivo = useRef<{ id: string; top: number } | null>(null);
++  useLayoutEffect(() => {
++    const padre = root.current;
++    const punto = objetivo.current;
++    if (punto && formulario.datos) {
++      const texto = document.getElementById(punto.id);
++      if (texto && padre?.contains(texto)) window.scrollBy(0, texto.getBoundingClientRect().top - punto.top);
++      objetivo.current = null;
++    }
++    return () => {
++      if (!formulario.fuente || formulario.datos || !padre || window.scrollY < 50) return;
++      const limite = document.getElementById('barra')?.offsetHeight ?? 60;
++      const nodo = Array.from(padre.querySelectorAll('h2[id],p[id]')).find((n) => n.getBoundingClientRect().bottom > limite);
++      if (nodo) objetivo.current = {id:nodo.id, top:nodo.getBoundingClientRect().top};
++    };
++  },[formulario.datos, formulario.fuente]);
+   const [dialog, elegir] = useState<Selector>(null);
+   const [vista, setVista] = useState<Vista>(() => {
+     const active = read<(Vista & { fecha: string; dia: string; plan: string }) | null>(
+@@ -228,16 +249,23 @@ export function Guiada({
+     else scrollInto(target);
+   }, [vista, date, today, plan.pf, plan.pe]);
+   const mostrar = (ns: Bloque[]) => textoMisa(ns, solo);
++  const conPropio = (ns: Bloque[]) => mostrar(solo ? ns : insertar(ns, formulario.datos));
++  function indicePropio(i:number):string[][] {
++    return formulario.datos ? [[...partes[i]]] : [];
++  }
+   const grupos = [
+     ['ritos', 'Ritos iniciales'],
++    ...indicePropio(0),
+     ['c02-h2', 'Acto penitencial'],
+     ['gloria', 'Gloria'],
++    ...indicePropio(1),
+     ['lecturas', 'Lecturas'],
+     ...(daily?.lecturas.map((x, i) => ['l-' + date + '-' + i, x.tipo]) ?? []),
+     ['c03-h4', 'Homilía'],
+     ['credo', 'Credo'],
+     ['c03-h6', 'Oración de los fieles'],
+     ['ofertorio', 'Presentación de los dones'],
++    ...indicePropio(2),
+     ['prefacio', 'Prefacio'],
+     ['santo', 'Santo'],
+     ['plegaria', 'Plegaria eucarística'],
+@@ -247,9 +275,15 @@ export function Guiada({
+     ['c05-h2', 'Rito de la paz'],
+     ['c05-h3', 'Cordero de Dios'],
+     ['c05-h4', 'Comunión'],
++    ...indicePropio(3),
++    ...indicePropio(4),
+     ['conclusion', 'Rito de conclusión'],
+   ];
+   function ir(id: string) {
++    if (solo && formulario.datos && partes.some(([clave])=>clave===id)) {
++      cambiar({solo:false},id);
++      return;
++    }
+     if (id === 'gloria' && !gloria) {
+       cambiar({ gloria: true }, id);
+       return;
+@@ -306,17 +340,38 @@ export function Guiada({
+     );
+   return (
+     <div ref={root} className={'guia-misa' + (solo ? ' respuestas' : '')}>
+-      <header className="ph">
++      <header className="ph" id="cabecera-propio">
+         <div className="kk">{formatDate(date)}</div>
+-        <h1>{dia.titulo}</h1>
++        <h1>{date===domingo?'IV Domingo de Adviento':dia.titulo}</h1>
+       </header>
++      {formulario.fuente && (
++        <div className="selector-propio">
++          <div className="dias-propio" role="group" aria-label="Celebración de la prueba">
++            {[[sabado,'Sábado 19'],[domingo,'Domingo 20']].map(([d,n])=>(
++              <button key={d} aria-pressed={date===d} onClick={()=>{ if (date!==d) go('guia/'+d+'--cabecera-propio') }}>
++                {n}
++              </button>
++            ))}
++          </div>
++          <div className="nota-propio" role="status">
++            {formulario.error ? (
++              <>
++                <span>No se ha podido verificar el propio. Se mantiene el Ordinario.</span>
++                <div><button onClick={formulario.reintentar}>Reintentar</button>
++                <a target="_blank" rel="noreferrer" href={formulario.fuente.enlace}>Consultar la fuente</a></div>
++              </>
++            ) : !formulario.datos ? 'Consultando el propio de la misa…' :
++              date===sabado ? 'Por la tarde se celebra la misa del domingo.' : 'También en la misa vespertina del sábado 19.'}
++          </div>
++        </div>
++      )}
+       <section id="ritos" data-momento="">
+         {titulo('01', 'Ritos iniciales')}
+-        {mostrar(tramo(ritos, undefined, 'c02-h4'))}
++        {conPropio(tramo(ritos, undefined, 'c02-h4'))}
+       </section>
+       {opcion('gloria', 'el Gloria', gloria, tramo(ritos, 'c02-h4', 'c02-h5'))}
+       <section id="colecta" data-momento="">
+-        {mostrar(tramo(ritos, 'c02-h5'))}
++        {conPropio(tramo(ritos, 'c02-h5'))}
+       </section>
+       <section id="lecturas" data-momento="">
+         {titulo('02', 'Liturgia de la Palabra')}
+@@ -348,7 +403,7 @@ export function Guiada({
+       </section>
+       <section id="ofertorio" data-momento="">
+         {titulo('03', 'Liturgia eucarística')}
+-        {mostrar(tramo(mesa, undefined, 'l05-prefacio'))}
++        {conPropio(tramo(mesa, undefined, 'l05-prefacio'))}
+       </section>
+       <section id="prefacio" data-momento="">
+         {boton(
+@@ -373,7 +428,7 @@ export function Guiada({
+       </section>
+       <section id="padrenuestro" data-momento="">
+         {titulo('04', 'Rito de la Comunión')}
+-        {mostrar(comunion)}
++        {conPropio(comunion)}
+       </section>
+       <section id="conclusion" data-momento="">
+         {titulo('05', 'Rito de conclusión')}
+@@ -394,6 +449,10 @@ export function Guiada({
+       <a className="dar-gracias" href="#c07">
+         Para dar gracias <Icon name="chevron-right" />
+       </a>
++      {formulario.fuente && <footer className="fuente-propio">
++        <a href={formulario.fuente.enlace} target="_blank" rel="noreferrer">Propio de la misa · Textos para la Liturgia</a>
++        <span>Misal Romano · © Conferencia Episcopal Española</span>
++      </footer>}
+       {createPortal(
+         <div className="barra-guia">
+           <button onClick={open} aria-label="Ir a un momento">
+@@ -455,7 +514,7 @@ export function Guiada({
+         <Dialogo name="momentos" close={cerrar}>
+           <div className="momentos">
+             {grupos.map(([id, nombre]) => (
+-              <button key={id} onClick={() => ir(id)}>
++              <button key={id} className={partes.some(([clave])=>clave===id) ? 'mom-propio' : undefined} onClick={() => ir(id)}>
+                 {nombre}
+               </button>
+             ))}
+diff --git a/react/src/ui/Mes.tsx b/react/src/ui/Mes.tsx
+index a575750..d2e9280 100644
+--- a/react/src/ui/Mes.tsx
++++ b/react/src/ui/Mes.tsx
+@@ -1,6 +1,7 @@
+ import { useMemo, useState } from 'react';
+ import { coloresMuestra, diaLiturgico, nombreColor } from '../calendario';
+ import { dateKey, formatDate, fromDate, fullDate } from '../lectura/utilidades.js';
++import { fuentes } from '../propio';
+ import { preferred } from '../dias';
+ import type { Days } from '../modelo';
+ import { Icon, Tool } from './elementos';
+@@ -182,6 +183,9 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+           )
+         )}
+       </div>
++      {fuentes[picked] && <button className="iniciar-guia acceso-propio" onClick={()=>go('guia/'+picked+'--cabecera-propio')}>
++        <Icon name="cross"/>Seguir la Santa Misa<Icon name="chevron-right"/>
++      </button>}
+       <div className="botones-mes">
+         <button className="btn principal" onClick={() => go('lecturas/' + picked)}>
+           <Icon name="book-open" />
+diff --git a/react/src/ui/barras.tsx b/react/src/ui/barras.tsx
+index f1b05a6..8c051c1 100644
+--- a/react/src/ui/barras.tsx
++++ b/react/src/ui/barras.tsx
+@@ -133,7 +133,7 @@ export function Ajustes({
+         Interlineado y voz <span aria-hidden="true">›</span>
+       </button>
+       <small className="version-app">
+-        Versión {version}
++        Prueba del propio de la misa · {version}
+         {import.meta.env.VITE_PREVIA === '1' ? ' · Prueba privada' : ''}
+       </small>
+     </div>
+diff --git a/react/src/ui/instalar.tsx b/react/src/ui/instalar.tsx
+index 3d483bc..339f609 100644
+--- a/react/src/ui/instalar.tsx
++++ b/react/src/ui/instalar.tsx
+@@ -40,7 +40,7 @@ export function useInstall() {
+     };
+     window.addEventListener('beforeinstallprompt', offer);
+     window.addEventListener('appinstalled', done);
+-    const service = navigator.serviceWorker;
++    const service = import.meta.env.VITE_PRUEBA_PROPIO === '1' ? undefined : navigator.serviceWorker;
+     let salir: (() => void) | undefined;
+     let vigente = true;
+     const register = async () => {
+diff --git a/react/src/ui/paginas.tsx b/react/src/ui/paginas.tsx
+index 9c697a6..43ba7d7 100644
+--- a/react/src/ui/paginas.tsx
++++ b/react/src/ui/paginas.tsx
+@@ -11,6 +11,7 @@ import {
+ } from '../modelo';
+ import { coloresMuestra, diaLiturgico, nombreColor, type DiaLiturgico } from '../calendario';
+ import { adjacent, formatDate } from '../lectura/utilidades.js';
++import { sabado, domingo } from '../propio';
+ import { referido } from '../guia';
+ import { BuscadorPrefacios } from './Prefacios';
+ import { psalm } from '../lectura/lecturas.js';
+@@ -101,6 +102,21 @@ export function Portada({
+           </button>
+         </div>
+       </section>
++      <section className="muestra-propio" aria-label="Prueba de Adviento">
++        <div className="cabecera-lista">
++          <h2 className="lh">Propio de la misa</h2>
++          <span className="sello-prueba">Prueba</span>
++        </div>
++        <div className="list">
++          {[[sabado,'19','Sábado de Adviento','Misa de la mañana'],[domingo,'20','IV Domingo de Adviento','También el sábado por la tarde']].map(([d,n,t,nota])=>(
++            <a key={d} className="row" href={'#'+referido(d,'cabecera-propio')}>
++              <span className="fecha-muestra">{n}<small>dic</small></span>
++              <span className="t">{t}<small>{nota}</small></span>
++              <span className="ch" aria-hidden="true">›</span>
++            </a>
++          ))}
++        </div>
++      </section>
+       <div className="cabecera-lista">
+         <h2 className="lh">La Misa, paso a paso</h2>
+         <Tool label="Marcadores" icon="bookmark" action={() => open('saved')} />
