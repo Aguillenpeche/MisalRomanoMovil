@@ -34,6 +34,13 @@ class Calendario(unittest.TestCase):
         )
         self.assertFalse(a.oficial("https://www.conferenciaepiscopal.es.otro.example/"))
 
+    def test_fuente_alternativa(self):
+        pdf = a.WEB + "wp-content/uploads/2026/11/Calendario%20Liturgico%202026-2027.pdf"
+        boletin = f'<a href="{pdf}">Descargar</a>'
+        with patch.object(a, "descargar", side_effect=["<p>Sin enlaces</p>", boletin]):
+            self.assertEqual(a.encontrar(a.publicaciones(date(2026, 12, 19)), 2026), pdf)
+            self.assertIsNone(a.encontrar(boletin, 2027))
+
     def test_fecha_y_datos(self):
         self.assertEqual(a.adviento(2024), date(2024, 12, 1))
         self.assertEqual(a.adviento(2026), date(2026, 11, 29))
@@ -51,7 +58,7 @@ class Calendario(unittest.TestCase):
 
     def test_no_sobrescribir(self):
         with patch.object(a, "descargar", side_effect=TimeoutError):
-            with self.assertRaises(TimeoutError):
+            with self.assertRaises(ValueError):
                 a.actualizar(self.ruta, date(2027, 11, 30))
         with patch.object(a, "descargar", return_value="<p>Formato nuevo</p>"):
             with self.assertRaises(ValueError):

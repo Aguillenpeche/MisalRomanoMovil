@@ -6,7 +6,7 @@ from html import unescape
 import json
 from pathlib import Path
 import re
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 from extraer import adviento, extraer, leer_pdf
@@ -75,8 +75,34 @@ def encontrar(html, y):
             continue
         if re.search(periodo, titulo) and re.search(r"calendario\s+lit.rgico", titulo, re.I):
             return url
-        if re.search(periodo, url) and re.search(r"calendario|/clp[-_]", url, re.I):
+        if re.search(periodo, unquote(url)) and re.search(r"calendario|/clp[-_]", url, re.I):
             return url
+
+
+def publicaciones(hoy):
+    # Tanto la Comisión de Liturgia como su boletín enlazan los PDF.
+    for url in (
+        LITURGIA,
+        WEB + "tag/calendario-liturgico-2/feed/",
+        WEB + "?s=calendario+lit%C3%BArgico+pastoral&feed=rss2",
+    ):
+        try:
+            html = descargar(url)
+        except (OSError, ValueError) as e:
+            print("Consulta fallida", url, type(e).__name__)
+            continue
+        if any(encontrar(html, y) for y in range(PRIMERO, hoy.year + 1)):
+            print("Publicaciones de la CEE comprobadas en", url)
+            return html
+        print(
+            "Sin enlaces al calendario en",
+            url,
+            len(html),
+            "caracteres,",
+            len(list(enlaces(html))),
+            "enlaces de la CEE",
+        )
+    raise ValueError("No se reconocen las publicaciones de la CEE")
 
 
 def buscar(html, y):
@@ -167,11 +193,7 @@ def actualizar(ruta=RUTA, hoy=None):
     comprobar(ruta, indice)
     exigir(indice["ediciones"], "Falta la edición de base")
     ediciones = indice["ediciones"]
-    liturgia = descargar(LITURGIA)
-    exigir(
-        any(encontrar(liturgia, y) for y in range(PRIMERO, hoy.year + 1)),
-        "No se reconoce la página de calendarios de la CEE",
-    )
+    liturgia = publicaciones(hoy)
     nuevos = {}
     for y in range(PRIMERO + len(ediciones), hoy.year + 1):
         enlace = buscar(liturgia, y)
