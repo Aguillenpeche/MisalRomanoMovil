@@ -14,9 +14,11 @@ En **Aa → Propio de la misa** puedes mostrar u ocultar las dos antífonas y la
 
 La prueba necesita conexión para consultar los textos nuevos. No registra un servicio de instalación ni comparte sus preferencias con el Misal habitual.
 
-## Actualización del calendario
+## Actualización del calendario · Prueba 0.5.0
 
-La aplicación incluye la edición 2026–2027. Con conexión, comprueba el [índice de calendarios](https://github.com/Aguillenpeche/MisalRomanoMovil/tree/main/prueba-propio/cee) al abrirla y al volver a usarla, una vez al día. El botón **Actualizar** del calendario permite comprobarlo en el momento y actualizar también las lecturas. El calendario se guarda por separado de las lecturas diarias. El proveedor de las lecturas sigue eligiendo los textos por fecha.
+En la portada, pulsa **Calendario litúrgico** debajo de **Lecturas de hoy** y **Preparar**. También puedes abrirlo desde **Aa → Calendario litúrgico** o tocando la fecha. Ahí verás hasta qué día llega el calendario de la CEE y cuándo se comprobó por última vez en este dispositivo. La cobertura indica las fechas del calendario, independientemente de las lecturas descargadas. En **Aa** aparece la versión de la prueba.
+
+La aplicación incluye la edición 2026–2027. Con conexión, comprueba el [índice de calendarios](https://github.com/Aguillenpeche/MisalRomanoMovil/tree/main/prueba-propio/cee) al abrirla y al volver a usarla, una vez al día. El botón **Actualizar calendario y lecturas** permite comprobarlo en el momento y actualizar también las lecturas. El calendario se guarda por separado de las lecturas diarias. El proveedor de las lecturas sigue eligiendo los textos por fecha.
 
 [El proceso de GitHub](https://github.com/Aguillenpeche/MisalRomanoMovil/actions/workflows/calendario-prueba.yml) consulta a la CEE cada semana y a diario en noviembre y diciembre. También se puede iniciar manualmente en GitHub. Comprueba los días de la semana, la continuidad de las fechas y la presencia de celebraciones, citas y prefacios. Registra el mes de la última comprobación. Solo añade ediciones nuevas y guarda los datos anteriores si falla la comprobación. Las revisiones del mismo curso y los cambios de formato requieren revisión. Los calendarios nuevos no añaden textos completos de lecturas ni amplían automáticamente los formularios especiales.
 

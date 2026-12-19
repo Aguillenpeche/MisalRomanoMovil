@@ -1,3 +1,35 @@
+diff --git a/react/package-lock.json b/react/package-lock.json
+index 501361d..6a8e128 100644
+--- a/react/package-lock.json
++++ b/react/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "misal-romano-react",
+-  "version": "0.4.0",
++  "version": "0.5.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "misal-romano-react",
+-      "version": "0.4.0",
++      "version": "0.5.0",
+       "dependencies": {
+         "@fontsource-variable/manrope": "5.3.2",
+         "react": "19.3.1",
+diff --git a/react/package.json b/react/package.json
+index 27ce797..7732b6e 100644
+--- a/react/package.json
++++ b/react/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "misal-romano-react",
+   "private": true,
+-  "version": "0.4.0",
++  "version": "0.5.0",
+   "type": "module",
+   "engines": {
+     "node": ">=22.12"
 diff --git a/react/pruebas/ciclos.test.mjs b/react/pruebas/ciclos.test.mjs
 new file mode 100644
 index 0000000..6e7fad3
@@ -91,10 +123,10 @@ index 5c6a87f..27ba809 100644
 +});
 diff --git a/react/pruebas/ediciones.test.mjs b/react/pruebas/ediciones.test.mjs
 new file mode 100644
-index 0000000..ecff2db
+index 0000000..246ead9
 --- /dev/null
 +++ b/react/pruebas/ediciones.test.mjs
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,84 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import { buildSync } from 'esbuild';
@@ -114,6 +146,8 @@ index 0000000..ecff2db
 +    let copia = null, consultas = 0;
 +    const guardar = datos => { copia = structuredClone(datos); return true; };
 +    const consulta = calendarioRemoto(null, guardar);
++    assert.equal(consulta.estado().hasta, '2027-12-31');
++    assert.equal(consulta.estado().comprobado, '');
 +    const fecha = '2028-02-29';
 +    assert.equal(diaLiturgico(fecha).fuente, 'calculo');
 +    const dias = {};
@@ -126,6 +160,8 @@ index 0000000..ecff2db
 +    const iniciar = (manual=true) => consulta('2027-11-28',manual,new AbortController().signal);
 +    global.fetch = async () => { throw Error('Sin red'); };
 +    assert.match(await iniciar(), /conserva/);
++    assert.equal(consulta.estado().fallo, true);
++    assert.equal(consulta.estado().comprobado, '');
 +    let cuerpo = raw + ' ';
 +    global.fetch = async url => {
 +      if (url.endsWith('indice.json')) { consultas++; return Response.json(indice); }
@@ -136,6 +172,10 @@ index 0000000..ecff2db
 +    assert.equal(copia,null);
 +    cuerpo = raw;
 +    assert.equal(await iniciar(false), 'Calendario actualizado.');
++    assert.equal(consulta.estado().hasta, ed.hasta);
++    assert.equal(consulta.estado().comprobado, '2027-11-28');
++    assert.match(consulta.estado().hora, /^\d\d:\d\d$/);
++    assert.equal(consulta.estado().fallo, false);
 +    assert.equal(diaLiturgico(fecha).fuente, 'cee');
 +    assert.equal(diaLiturgico('2027-11-27').fuente, 'cee');
 +    assert.equal(diaLiturgico('2027-11-28').color, 'verde');
@@ -144,7 +184,8 @@ index 0000000..ecff2db
 +    assert.equal(await iniciar(), 'Calendario al día.');
 +    assert.equal(consultas,3);
 +    const otro = await import(modulo + '#recarga');
-+    otro.calendarioRemoto(copia,guardar);
++    const recarga = otro.calendarioRemoto(copia, guardar);
++    assert.deepEqual(recarga.estado(), consulta.estado());
 +    assert.equal(otro.diaLiturgico(fecha).fuente,'cee');
 +    indice = { version: 1, ediciones:[base] };
 +    assert.match(await iniciar(), /conserva/);
@@ -152,9 +193,23 @@ index 0000000..ecff2db
 +    cuerpo = JSON.stringify(dias);
 +    indice.ediciones.push({ ...ed, sha256: createHash('sha256').update(cuerpo).digest('hex') });
 +    assert.match(await iniciar(), /conserva/);
++    assert.equal(consulta.estado().hasta, ed.hasta);
++    assert.equal(consulta.estado().fallo, true);
++    assert.equal(consulta.estado().hora, recarga.estado().hora);
 +    assert.ok(copia.nuevas[0].dias[fecha]);
 +    assert.deepEqual(diaLiturgico('2027-01-11').citas,['Heb 1, 1-6','Sal 96','Mc 1, 14-20']);
 +  } finally { global.fetch = antes; }
++});
++
++test('La prueba anterior conserva la fecha de comprobación sin inventar una hora', async () => {
++  const { calendarioRemoto } = await import(modulo + '#anterior');
++  const anterior = calendarioRemoto({ comprobado: '2026-12-19', nuevas: [] }, () => true);
++  assert.equal(anterior.estado().comprobado, '2026-12-19');
++  assert.equal(anterior.estado().hora, '');
++  assert.equal(anterior.estado().hasta, '2027-12-31');
++  const rota = calendarioRemoto({ comprobado: '2026-02-30', nuevas: [] }, () => true);
++  assert.equal(rota.estado().comprobado, '');
++  assert.equal(rota.estado().hora, '');
 +});
 diff --git a/react/pruebas/propio.test.mjs b/react/pruebas/propio.test.mjs
 new file mode 100644
@@ -874,10 +929,10 @@ index 0000000..4d3a5d2
 +  "430": {"id":"7493285544225607508","url":"2017/11/misal-romano-tercera-edicion-los-santos.html","revision":"f454dc62982d1ac747df84e751645c8a4f6ff12a179486764f6102472136dc0a","p":[[[4,6]],[[7,14]],[[14,19]],[[21,23]],[[23,31]]],"md":"12-28","santo":"Los Santos Inocentes"}
 +}
 diff --git a/react/src/dias.ts b/react/src/dias.ts
-index ac6ba44..04d9f05 100644
+index ac6ba44..ad74e7d 100644
 --- a/react/src/dias.ts
 +++ b/react/src/dias.ts
-@@ -1,12 +1,21 @@
+@@ -1,38 +1,71 @@
  import { useCallback, useEffect, useRef, useState } from 'react';
 +import { sabado, domingo, cargar } from './propio';
 +import { formularios, propioDe } from './ciclos';
@@ -889,7 +944,6 @@ index ac6ba44..04d9f05 100644
  
 -export function useDays(notify: (text: string) => void) {
 +import { calendarioRemoto } from './ediciones';
-+import { versionCalendario } from './calendario';
 +
 +const calendario = calendarioRemoto(read('calendario-cee', null), datos => keep('calendario-cee', datos));
 +
@@ -897,11 +951,14 @@ index ac6ba44..04d9f05 100644
    const [today, setToday] = useState<string>(now);
    const [days, setDays] = useState<Days>(() => read('dias', {}));
    const [loading, setLoading] = useState(false);
-+  const [, setCalendario] = useState(versionCalendario);
++  const [estadoCEE, setEstadoCEE] = useState(calendario.estado);
    const request = useRef<AbortController | null>(null);
    const updated = useRef(0);
    const refresh = useCallback(
-@@ -16,22 +25,43 @@ export function useDays(notify: (text: string) => void) {
+-    async (manual = false, fecha = now(), source = 'mcd') => {
++    async (manual = false, fecha = now(), source = 'mcd', desdeCalendario = false) => {
+       if (request.current) return;
+       const controller = (request.current = new AbortController());
        const timeout = setTimeout(() => controller.abort(), 11000);
        setLoading(true);
        try {
@@ -933,7 +990,7 @@ index ac6ba44..04d9f05 100644
 +          }
 +        });
 +        const consulta = calendario(now(), manual, controller.signal).then(estado => {
-+          if (request.current === controller) setCalendario(versionCalendario());
++          if (request.current === controller) setEstadoCEE(calendario.estado());
 +          return estado;
 +        });
 +        // Las lecturas quedan disponibles aunque GitHub tarde en contestar.
@@ -947,18 +1004,22 @@ index ac6ba44..04d9f05 100644
            setDays((current) => (JSON.stringify(saved) === JSON.stringify(current) ? current : saved));
 -          if (!stored) notify('No hay espacio para guardar las lecturas sin conexión.');
 -          else if (manual) notify(resultadoLecturas(data.dias, saved, fecha, source));
--        }
 +          if (!stored) {
 +            mensaje = 'No hay espacio para guardar las lecturas sin conexión.';
 +            if (!manual) notify(mensaje);
 +          } else if (manual) mensaje = resultadoLecturas(data.dias, saved, fecha, source);
 +        } catch { /* No se han recibido lecturas válidas. */ }
 +        const estado = await consulta;
-+        if (manual && request.current === controller) notify(estado + ' ' + mensaje);
++        if (manual && request.current === controller) {
++          if (desdeCalendario) return estado + ' ' + mensaje;
++          notify(mensaje);
+         }
        } catch {
++        if (desdeCalendario) return 'Se conservan el calendario y las lecturas guardadas.';
          if (manual) notify('No se pudo actualizar. Se conservan las lecturas guardadas.');
        } finally {
-@@ -42,7 +72,7 @@ export function useDays(notify: (text: string) => void) {
+         clearTimeout(timeout);
+@@ -42,7 +75,7 @@ export function useDays(notify: (text: string) => void) {
          }
        }
      },
@@ -967,25 +1028,27 @@ index ac6ba44..04d9f05 100644
    );
    useEffect(() => {
      const resume = () => {
-@@ -64,6 +94,11 @@ export function useDays(notify: (text: string) => void) {
+@@ -64,7 +97,12 @@ export function useDays(notify: (text: string) => void) {
        document.removeEventListener('visibilitychange', resume);
      };
    }, [today, refresh]);
+-  return { today, days, loading, refresh };
 +  useEffect(() => {
 +    if (!mostrarPropio) return;
 +    const n=propioDe(today);
 +    if(n!==undefined && formularios[n])void cargar(n).catch(()=>{});
 +  }, [mostrarPropio,today]);
-   return { today, days, loading, refresh };
++  return { today, days, loading, refresh, estadoCEE };
  }
  export function preferred(days: Days, date: string, source: string): Day | undefined {
+   return chooseDay(days, date, source) ?? undefined;
 diff --git a/react/src/ediciones.ts b/react/src/ediciones.ts
 new file mode 100644
-index 0000000..166639c
+index 0000000..fc5fd43
 --- /dev/null
 +++ b/react/src/ediciones.ts
-@@ -0,0 +1,88 @@
-+import { adviento, usarOficial, type Oficial } from './calendario';
+@@ -0,0 +1,114 @@
++import { adviento, usarOficial, versionCalendario, type Oficial } from './calendario';
 +import { validarBytes } from './ciclos';
 +
 +const raiz = 'https://raw.githubusercontent.com/Aguillenpeche/MisalRomanoMovil/main/prueba-propio/cee/';
@@ -993,7 +1056,15 @@ index 0000000..166639c
 +const dia = 86400000;
 +type Ficha = { inicio: number; hasta: string; sha256: string };
 +type Edicion = Ficha & { dias: Record<string, Oficial> };
-+type Guardado = { comprobado: string; nuevas: Edicion[] };
++type Guardado = { comprobado: string; hora?: string; nuevas: Edicion[] };
++export type EstadoCalendario = {
++  hasta: string;
++  comprobado: string;
++  hora: string;
++  fallo: boolean;
++  temporal: boolean;
++};
++const hastaInicial = Object.keys(versionCalendario()).sort().at(-1)!;
 +type Guardar = (datos: Guardado) => boolean;
 +const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 +const texto = (s: unknown) => typeof s === 'string' && s.length <= 220 && !s.includes('<');
@@ -1023,17 +1094,28 @@ index 0000000..166639c
 +export function calendarioRemoto(guardado: Guardado | null, guardar: Guardar) {
 +  let actuales: Edicion[] = [];
 +  let ultima = '';
++  let hora = '';
++  let fallo = false;
++  let temporal = false;
 +  try {
 +    if (guardado && Array.isArray(guardado.nuevas)
 +      && guardado.nuevas.every((ed, i) => completa(ed, base + i + 1))) {
 +      actuales = guardado.nuevas;
-+      ultima = guardado.comprobado;
++      if (typeof guardado.comprobado === 'string' && /^\d{4}-\d\d-\d\d$/.test(guardado.comprobado)
++        && Number.isFinite(Date.parse(guardado.comprobado)) && iso(Date.parse(guardado.comprobado)) === guardado.comprobado) {
++        ultima = guardado.comprobado;
++        if (typeof guardado.hora === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(guardado.hora)) hora = guardado.hora;
++      }
 +      actuales.forEach(ed => usarOficial(ed.dias));
 +    }
 +  } catch { /* La aplicación siempre incluye el calendario de partida. */ }
 +
-+  return async (hoy: string, manual: boolean, signal: AbortSignal) => {
-+    if (!manual && ultima === hoy) return '';
++  function estado(): EstadoCalendario {
++    return { hasta: actuales.at(-1)?.hasta ?? hastaInicial, comprobado: ultima, hora, fallo, temporal };
++  }
++
++  const comprobar = async (hoy: string, manual: boolean, signal: AbortSignal) => {
++    if (!manual && !fallo && ultima === hoy) return '';
 +    async function consultar(ruta: string) {
 +      const r = await fetch(raiz + ruta, { signal, credentials: 'omit', cache: 'no-store' });
 +      if (!r.ok) throw Error('Descarga del calendario');
@@ -1062,16 +1144,113 @@ index 0000000..166639c
 +      }
 +      if (signal.aborted) throw Error('Consulta cancelada');
 +      const cambio = nuevas.some((ed, i) => ed !== actuales[i]);
-+      const persistido = guardar({ comprobado: hoy, nuevas });
++      const momento = new Date().toTimeString().slice(0, 5);
++      const persistido = guardar({ comprobado: hoy, hora: momento, nuevas });
 +      if (cambio) nuevas.forEach(ed => usarOficial(ed.dias));
 +      actuales = nuevas;
 +      ultima = hoy;
-+      if (cambio && !persistido) return 'Calendario actualizado solo para esta sesión.';
++      hora = momento;
++      fallo = false;
++      temporal = !persistido && nuevas.length > 0;
++      if (temporal) return 'Calendario actualizado solo para esta sesión.';
++      if (estado().hasta < hoy) return 'El calendario de la CEE no cubre la fecha de hoy.';
 +      return cambio ? 'Calendario actualizado.' : 'Calendario al día.';
 +    } catch {
++      fallo = true;
 +      return 'Se conserva el calendario guardado.';
 +    }
 +  };
++  return Object.assign(comprobar, { estado });
++}
+diff --git a/react/src/estado-cee.css b/react/src/estado-cee.css
+new file mode 100644
+index 0000000..a6858af
+--- /dev/null
++++ b/react/src/estado-cee.css
+@@ -0,0 +1,84 @@
++/* El acceso a la vigencia queda junto a las acciones diarias de la portada. */
++.portada-misal .accesos > .acceso-calendario {
++  grid-column:1 / -1;
++  display:flex;
++  align-items:center;
++  text-align:left;
++  justify-content:flex-start;
++  padding:10px 14px;
++  min-height:58px;
++  gap:12px;
++}
++.acceso-calendario span { flex:1; min-width:0; }
++.acceso-calendario small {
++  display:block;
++  margin-top:3px;
++  font:570 13px/1.35 var(--fu);
++  letter-spacing:0;
++  color:var(--soft);
++}
++.portada-misal .accesos .acceso-calendario .ico { flex:none; width:20px; height:20px; }
++.portada-misal .accesos .acceso-calendario .ico:last-child {width:17px;}
++#ajustes .abre-calendario { min-height:44px; }
++.estado-cee {
++  color:var(--ink);
++  text-align:left;
++  padding:2px 0 12px;
++  margin:0 0 6px;
++  border-bottom:1px solid var(--line);
++}
++.vigencia-cee {
++  display:flex;
++  align-items:center;
++  justify-content:space-between;
++  flex-wrap:wrap;
++  gap:4px;
++  font:750 15px/1.35 var(--fu);
++  letter-spacing:-.02em;
++}
++.vigencia-cee time {white-space:nowrap}
++.vigencia-cee > span {
++  font:750 12px/1.3 var(--fu);
++  letter-spacing:0;
++  border-radius:14px;
++  padding:4px 10px;
++  color:var(--app);
++  background:var(--tint);
++}
++.ultima-cee,.resultado-cee { font:570 14px/1.4 var(--fu); color:var(--soft); }
++.ultima-cee { margin:2px 0 10px; }
++.resultado-cee:not(:empty) { margin-top:8px; color:var(--ink2); }
++.mensual .estado-cee .btn.actualizar-cee {
++  display:flex;
++  width:100%;
++  gap:8px;
++  padding:10px 8px;
++  align-items:center;
++  justify-content:center;
++  border:1px solid var(--line);
++  background:var(--card);
++  border-radius:13px;
++  color:var(--app);
++  font:750 15px/1.3 var(--fu);
++  min-height:46px;
++}
++.mensual .estado-cee .btn .ico { color:inherit; flex:none; }
++.mensual .estado-cee .btn:disabled { opacity:.78; }
++html .mensual .botones-mes .btn.principal {
++  color:var(--ink);
++  border:1px solid var(--line);
++  background:var(--card);
++  margin:0;
++  min-height:46px;
++  font-size:15px;
++}
++html .mensual .botones-mes .btn.principal .ico { color:var(--app); }
++@media(max-width:355px) {
++  .vigencia-cee {font-size:14px;}
++  .vigencia-cee > span {font-size:11px; padding:4px 7px;}
++  .mensual .estado-cee .btn.actualizar-cee {font-size:14px; gap:5px;}
++}
++@media(prefers-reduced-motion:no-preference) {
++  .estado-cee button[aria-busy=true] .ico {animation:girar-cee 1.4s linear infinite;}
++  @keyframes girar-cee { to {transform: rotate(360deg);} }
 +}
 diff --git a/react/src/insertar.ts b/react/src/insertar.ts
 new file mode 100644
@@ -1302,15 +1481,16 @@ index 0000000..58ea4a2
 +  return { titulo:limpio(d.day_title),lecturas };
 +}
 diff --git a/react/src/main.tsx b/react/src/main.tsx
-index 4152419..82aa893 100644
+index 4152419..50bcd73 100644
 --- a/react/src/main.tsx
 +++ b/react/src/main.tsx
-@@ -6,8 +6,13 @@ import './react.css';
+@@ -6,8 +6,14 @@ import './react.css';
  import './copias.css';
  import './guiada.css';
  import './color-app.css';
 +import './propio.css';
 +import './ciclos.css';
++import './estado-cee.css';
 +import { Ciclos, Celebracion } from './ui/Ciclos';
 +import { cicloDe, obraDe } from './ciclos';
  import { Guiada } from './ui/Guiada';
@@ -1319,16 +1499,16 @@ index 4152419..82aa893 100644
  import { Copias } from './Copias.jsx';
  import { copiasMisal } from './copiasMisal.js';
  import { colores, fondoEfectivo, fondoGuardado } from './fondo';
-@@ -96,7 +101,7 @@ function App() {
+@@ -96,7 +102,7 @@ function App() {
      setMessage(text);
      if (text) timeout.current = window.setTimeout(() => setMessage(''), 3200);
    }, []);
 -  const { today, days, loading, refresh } = useDays(notify);
-+  const { today, days, loading, refresh } = useDays(notify, prefs.mostrarPropio);
++  const { today, days, loading, refresh, estadoCEE } = useDays(notify, prefs.mostrarPropio);
    const [prepared, setPrepared] = useState<Plan>(() =>
      read('preparacion', { day: today, pf: '', pe: '' }),
    );
-@@ -140,7 +145,9 @@ function App() {
+@@ -140,7 +146,9 @@ function App() {
      };
    }, [copias]);
    const { key, day, route, reading } = nav.current;
@@ -1339,7 +1519,7 @@ index 4152419..82aa893 100644
    const focus = guided || (simpleFocus && key !== 'index');
    useLayoutEffect(() => {
      if (key === 'index' || guided) setFocus(false);
-@@ -197,8 +204,15 @@ function App() {
+@@ -197,8 +205,15 @@ function App() {
    }, [dialog, panel, voice.player]);
    function change(values: Partial<Prefs>) {
      const node = reading && nav.top();
@@ -1357,7 +1537,16 @@ index 4152419..82aa893 100644
      const settings = { ...prefs, ...values };
      setPrefs(settings);
      if (!keep('ajustes', settings)) notify('No se pudieron guardar los ajustes.');
-@@ -314,12 +328,6 @@ function App() {
+@@ -306,7 +321,7 @@ function App() {
+           </Button>
+         )}
+         <Button action={() => open('calendar')} icon="calendar-days">
+-          Calendario de lecturas
++          Calendario litúrgico
+         </Button>
+         <Button action={() => open('plan')} icon="book-marked">
+           Preparar la Misa
+@@ -314,12 +329,6 @@ function App() {
          <Button action={() => open('copias')} icon="clock-3" style="indice-link abrir-copias">
            Copias de seguridad
          </Button>
@@ -1370,18 +1559,37 @@ index 4152419..82aa893 100644
        </>
      );
    }
-@@ -347,6 +355,7 @@ function App() {
+@@ -347,13 +356,14 @@ function App() {
        case 'calendar':
          return (
            <Mes
+-            message={message}
 +            mostrarPropio={prefs.mostrarPropio}
-             message={message}
++            estadoCEE={estadoCEE}
              current={day}
              today={today}
-@@ -407,15 +416,21 @@ function App() {
+             days={days}
+             source={prefs.source}
+             go={nav.go}
+-            refresh={reload}
++            refresh={fecha => refresh(true, fecha, prefs.source, true)}
+             loading={loading}
+           />
+         );
+@@ -396,7 +406,7 @@ function App() {
+         toggle={() => setPanel(!panel)}
+       />
+       <Presencia>
+-        {panel && <Ajustes prefs={prefs} change={change} advanced={() => open('advanced')} />}
++        {panel && <Ajustes prefs={prefs} change={change} advanced={() => open('advanced')} calendario={() => open('calendar')} />}
+       </Presencia>
+       <main id="contenido" tabIndex={-1}>
+         <section
+@@ -407,15 +417,22 @@ function App() {
          >
            {key === 'index' ? (
              <Portada
++              hasta={estadoCEE.hasta}
 +              mostrarPropio={prefs.mostrarPropio}
                today={today}
                subtitle={subtitle}
@@ -2020,10 +2228,10 @@ index d224ae8..8755da7 100644
                </button>
              ))}
 diff --git a/react/src/ui/Mes.tsx b/react/src/ui/Mes.tsx
-index a575750..19593e0 100644
+index a575750..9bd24dc 100644
 --- a/react/src/ui/Mes.tsx
 +++ b/react/src/ui/Mes.tsx
-@@ -1,6 +1,7 @@
+@@ -1,8 +1,10 @@
  import { useMemo, useState } from 'react';
 -import { coloresMuestra, diaLiturgico, nombreColor } from '../calendario';
 +import { coloresMuestra, diaLiturgico, nombreColor, versionCalendario } from '../calendario';
@@ -2031,25 +2239,46 @@ index a575750..19593e0 100644
 +import { formularios, propioDe, obraDe } from '../ciclos';
  import { preferred } from '../dias';
  import type { Days } from '../modelo';
++import type { EstadoCalendario } from '../ediciones';
  import { Icon, Tool } from './elementos';
-@@ -10,6 +11,7 @@ type Props = {
+ 
+ type Props = {
+@@ -10,10 +12,11 @@ type Props = {
    today: string;
    days: Days;
    source: string;
 +  mostrarPropio: boolean;
    go: (path: string) => void;
-   refresh: (fecha: string) => void;
+-  refresh: (fecha: string) => void;
++  refresh: (fecha: string) => Promise<string | undefined>;
    loading: boolean;
-@@ -26,7 +28,7 @@ function Muestra({ color }: { color: string }) {
+-  message: string;
++  estadoCEE: EstadoCalendario;
+ };
+ 
+ function Muestra({ color }: { color: string }) {
+@@ -26,14 +29,26 @@ function Muestra({ color }: { color: string }) {
    );
  }
  
 -export function Mes({ current, today, days, source, go, refresh, loading, message }: Props) {
-+export function Mes({ current, today, days, source, mostrarPropio, go, refresh, loading, message }: Props) {
++export function Mes({ current, today, days, source, mostrarPropio, go, refresh, loading, estadoCEE }: Props) {
    const [picked, setPicked] = useState(current);
-   const [consulted, setConsulted] = useState('');
+-  const [consulted, setConsulted] = useState('');
++  const [resultado, setResultado] = useState<{ fecha: string; texto: string }>();
++  const { hasta, comprobado, hora, fallo, temporal } = estadoCEE;
++  const fechaVisible = (f: string) => f.split('-').reverse().join('/');
++  const cuando = comprobado === today ? 'hoy' : 'el ' + fechaVisible(comprobado);
++  const ultima = comprobado
++    ? 'Comprobado ' + cuando + (hora ? ' a las ' + hora : '')
++    : loading ? 'Comprobando el calendario…' : 'Pendiente de comprobación';
++  async function actualizar() {
++    setResultado(undefined);
++    const texto = await refresh(picked);
++    if (texto) setResultado({ fecha: picked, texto });
++  }
    const [agenda, setAgenda] = useState(false);
-@@ -34,6 +36,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+   const month = picked.slice(0, 7);
    const first = fromDate(month + '-01');
    const mes = first.toLocaleDateString('es-ES', { month: 'long' });
    const label = mes[0].toUpperCase() + mes.slice(1) + ' de ' + first.getFullYear();
@@ -2057,7 +2286,7 @@ index a575750..19593e0 100644
    const dates = useMemo(() => {
      const d = fromDate(month + '-01');
      const arr = [];
-@@ -43,7 +46,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+@@ -43,7 +58,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
        d.setDate(d.getDate() + 1);
      }
      return arr;
@@ -2066,7 +2295,7 @@ index a575750..19593e0 100644
    function move(n: number) {
      const d = fromDate(month + '-01');
      d.setMonth(d.getMonth() + n + 1, 0);
-@@ -51,7 +54,8 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+@@ -51,9 +66,27 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
      if (d.getFullYear() >= 1900 && d.getFullYear() <= 2099) setPicked(dateKey(d));
    }
    const info = diaLiturgico(picked);
@@ -2075,9 +2304,46 @@ index a575750..19593e0 100644
 +  const n=propioDe(picked);
    return (
      <div className="mensual">
++      <section className="estado-cee" aria-label="Actualización del calendario">
++        <div className="vigencia-cee">
++          <strong>CEE · Hasta el <time dateTime={hasta}>{fechaVisible(hasta)}</time></strong>
++          <span>{hasta < today ? 'Vencido' : 'Automático'}</span>
++        </div>
++        <div className="ultima-cee">{ultima}</div>
++        <button type="button" className="btn actualizar-cee" disabled={loading} onClick={actualizar}
++          aria-label="Actualizar calendario y lecturas" aria-busy={loading}>
++          <Icon name="refresh-cw" />
++          {loading ? 'Actualizando…' : 'Actualizar calendario y lecturas'}
++        </button>
++        <div role="status" aria-live="polite" className="resultado-cee">
++          {resultado?.fecha === picked ? resultado.texto
++            : fallo ? 'No se pudo comprobar. Se conserva el calendario disponible.'
++            : temporal ? 'Calendario disponible solo en esta sesión.' : ''}
++        </div>
++      </section>
        <div className="mes-cab">
-@@ -182,6 +186,9 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
-           )
+         <Tool icon="chevron-left" label="Mes anterior" action={() => move(-1)} />
+         <label className="fecha-mes">
+@@ -170,35 +203,22 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+             {x.t} · {x.r}
+           </p>
+         ))}
+-        {consulted === picked && message ? (
+-          <p role="status">{message}</p>
+-        ) : (
+-          !available && (
+-            <p>
+-              {info.citas?.length
+-                ? 'Solo hay citas bíblicas para este día.'
+-                : 'Las lecturas aún no están disponibles.'}
+-            </p>
+-          )
++        {!available && (
++          <p>
++            {info.citas?.length
++              ? 'Solo hay citas bíblicas para este día.'
++              : 'Las lecturas aún no están disponibles.'}
++          </p>
          )}
        </div>
 +      {mostrarPropio && n!==undefined && formularios[n] && <button className="iniciar-guia acceso-propio" onClick={()=>go('guia/'+picked+'--cabecera-propio')}>
@@ -2086,17 +2352,25 @@ index a575750..19593e0 100644
        <div className="botones-mes">
          <button className="btn principal" onClick={() => go('lecturas/' + picked)}>
            <Icon name="book-open" />
-@@ -189,7 +196,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+           {available ? 'Ver lecturas' : info.citas?.length ? 'Ver citas' : 'Ver el día'}
          </button>
-         <button
-           className="btn"
+-        <button
+-          className="btn"
 -          aria-label="Actualizar lecturas"
-+          aria-label="Actualizar lecturas y calendario"
-           disabled={loading}
-           onClick={() => {
-             setConsulted(picked);
+-          disabled={loading}
+-          onClick={() => {
+-            setConsulted(picked);
+-            refresh(picked);
+-          }}
+-        >
+-          <Icon name="refresh-cw" />
+-          {loading ? 'Cargando…' : 'Actualizar'}
+-        </button>
+       </div>
+     </div>
+   );
 diff --git a/react/src/ui/barras.tsx b/react/src/ui/barras.tsx
-index f1b05a6..8d63dc0 100644
+index f1b05a6..98d9bca 100644
 --- a/react/src/ui/barras.tsx
 +++ b/react/src/ui/barras.tsx
 @@ -56,7 +56,7 @@ export function Cabecera({ title, back, panel, toggle, open }: HeaderProps) {
@@ -2108,7 +2382,20 @@ index f1b05a6..8d63dc0 100644
          >
            <span>Aa</span>
          </button>
-@@ -124,6 +124,21 @@ export function Ajustes({
+@@ -69,10 +69,12 @@ export function Ajustes({
+   prefs,
+   change,
+   advanced,
++  calendario,
+ }: {
+   prefs: Prefs;
+   change: Change;
+   advanced: () => void;
++  calendario: () => void;
+ }) {
+   const button = (
+     label: string,
+@@ -124,16 +126,34 @@ export function Ajustes({
          {button('Misa de cada día', prefs.source === 'mcd', { source: 'mcd' }, { 'data-lf': 'mcd' })}
          {button('Ciudad Redonda', prefs.source === 'cr', { source: 'cr' }, { 'data-lf': 'cr' })}
        </div>
@@ -2130,7 +2417,12 @@ index f1b05a6..8d63dc0 100644
        <p>Texto</p>
        <div className="row">
          {button('Justificado', prefs.align === 'justify', { align: 'justify' })}
-@@ -133,7 +148,7 @@ export function Ajustes({
+         {button('A la izquierda', prefs.align === 'left', { align: 'left' })}
+       </div>
++      <button type="button" className="avanzado abre-calendario" onClick={calendario} aria-haspopup="dialog">
++        Calendario litúrgico <span aria-hidden="true">›</span>
++      </button>
+       <button className="avanzado" onClick={advanced}>
          Interlineado y voz <span aria-hidden="true">›</span>
        </button>
        <small className="version-app">
@@ -2153,7 +2445,7 @@ index 3d483bc..339f609 100644
      let vigente = true;
      const register = async () => {
 diff --git a/react/src/ui/paginas.tsx b/react/src/ui/paginas.tsx
-index 9c697a6..cce8ed1 100644
+index 9c697a6..4607fa0 100644
 --- a/react/src/ui/paginas.tsx
 +++ b/react/src/ui/paginas.tsx
 @@ -11,6 +11,8 @@ import {
@@ -2165,15 +2457,21 @@ index 9c697a6..cce8ed1 100644
  import { referido } from '../guia';
  import { BuscadorPrefacios } from './Prefacios';
  import { psalm } from '../lectura/lecturas.js';
-@@ -34,6 +36,7 @@ function Vidriera({ color }: { color: string }) {
+@@ -34,6 +36,8 @@ function Vidriera({ color }: { color: string }) {
  }
  
  export function Portada({
++  hasta,
 +  mostrarPropio,
    today,
    subtitle,
    liturgia,
-@@ -45,6 +48,7 @@ export function Portada({
+@@ -41,10 +45,12 @@ export function Portada({
+   installed,
+   last,
+ }: {
++  hasta: string;
+   today: string;
    subtitle: string;
    liturgia: DiaLiturgico;
    open: Open;
@@ -2181,15 +2479,24 @@ index 9c697a6..cce8ed1 100644
    installed: boolean;
    last: Position | null;
  }) {
-@@ -101,6 +105,7 @@ export function Portada({
+@@ -99,8 +105,16 @@ export function Portada({
+             <Icon name="book-marked" />
+             Preparar
            </button>
++          <button type="button" className="acceso-calendario" onClick={() => open('calendar')} aria-haspopup="dialog">
++            <Icon name="calendar-days" />
++            <span>Calendario litúrgico
++              <small>CEE · Hasta el <time dateTime={hasta}>{hasta.split('-').reverse().join('/')}</time></small>
++            </span>
++            <Icon name="chevron-right" />
++          </button>
          </div>
        </section>
 +      {mostrarPropio && <AccesoPropio today={today}/>}
        <div className="cabecera-lista">
          <h2 className="lh">La Misa, paso a paso</h2>
          <Tool label="Marcadores" icon="bookmark" action={() => open('saved')} />
-@@ -286,14 +291,15 @@ export function Lecturas({
+@@ -286,14 +300,15 @@ export function Lecturas({
            </div>
            <h1>{day?.titulo || 'Lecturas de la Misa'}</h1>
          </header>
@@ -2207,7 +2514,7 @@ index 9c697a6..cce8ed1 100644
            <section className="citas-dia">
              <h2>Lecturas de este día</h2>
              <p className="cel">{diaLiturgico(date).titulo}</p>
-@@ -409,6 +415,12 @@ export function Lecturas({
+@@ -409,6 +424,12 @@ export function Lecturas({
            </a>
          </section>
        )}
