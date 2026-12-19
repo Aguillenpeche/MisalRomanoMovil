@@ -1,0 +1,50 @@
+name: Calendario CEE del Misal de pruebas
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 5 * 1-10 2'
+    - cron: '37 5 * 11,12 *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/calendario-prueba.yml'
+      - 'prueba-propio/scripts/**'
+
+concurrency:
+  group: calendario-cee-pruebas
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  calendario:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar la lectura de PDF
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+      - name: Validar el calendario y consultar las ediciones de la CEE
+        run: |
+          python3 prueba-propio/scripts/test_calendario.py
+          python3 prueba-propio/scripts/actualizar.py
+      - name: Guardar solo el índice y los nuevos calendarios de prueba
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- prueba-propio/cee/*.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Actualizar el calendario CEE del Misal de pruebas"
+          gh auth setup-git
+          git push origin HEAD:main

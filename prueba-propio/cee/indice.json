@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "ediciones": [
+    {
+      "inicio": 2026,
+      "hasta": "2027-12-31",
+      "fuente": "https://www.conferenciaepiscopal.es/wp-content/uploads/2026/11/Calendario%20Liturgico%202026-2027.pdf",
+      "sha256": "c0ed2f65d6002e800fc5626a7b79eb511f74e590076c1c7db9922268ddf1ba73"
+    }
+  ],
+  "comprobado": "2026-12"
+}
