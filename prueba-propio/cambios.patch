@@ -89,6 +89,73 @@ index 5c6a87f..27ba809 100644
 +  for (const activo of [true, false]) assert.deepEqual(validarMisal(copia(activo)), copia(activo));
 +  for (const mal of [null, 1, 'false']) assert.throws(() => validarMisal(copia(mal)));
 +});
+diff --git a/react/pruebas/ediciones.test.mjs b/react/pruebas/ediciones.test.mjs
+new file mode 100644
+index 0000000..ecff2db
+--- /dev/null
++++ b/react/pruebas/ediciones.test.mjs
+@@ -0,0 +1,61 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { buildSync } from 'esbuild';
++import { createHash } from 'node:crypto';
++
++const { outputFiles } = buildSync({
++  stdin: { contents: "export * from './src/calendario.ts'; export * from './src/ediciones.ts'", resolveDir: process.cwd() },
++  bundle: true, format: 'esm', write: false,
++});
++const modulo = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64');
++const { calendarioRemoto, diaLiturgico, adviento } = await import(modulo);
++const base = { inicio: 2026, hasta: '2027-12-31', sha256: '0'.repeat(64) };
++
++test('Falta de red, edición siguiente, recarga, acción manual y rechazo de índices antiguos', async () => {
++  const antes = global.fetch;
++  try {
++    let copia = null, consultas = 0;
++    const guardar = datos => { copia = structuredClone(datos); return true; };
++    const consulta = calendarioRemoto(null, guardar);
++    const fecha = '2028-02-29';
++    assert.equal(diaLiturgico(fecha).fuente, 'calculo');
++    const dias = {};
++    for(let d=adviento(2027);d<adviento(2028);d+=86400000) {
++      dias[new Date(d).toISOString().slice(0,10)] = { c: 'verde' };
++    }
++    const raw = JSON.stringify(dias);
++    const ed = { inicio: 2027, hasta: Object.keys(dias).at(-1), sha256: createHash('sha256').update(raw).digest('hex') };
++    let indice = { version: 1, ediciones: [base, ed] };
++    const iniciar = (manual=true) => consulta('2027-11-28',manual,new AbortController().signal);
++    global.fetch = async () => { throw Error('Sin red'); };
++    assert.match(await iniciar(), /conserva/);
++    let cuerpo = raw + ' ';
++    global.fetch = async url => {
++      if (url.endsWith('indice.json')) { consultas++; return Response.json(indice); }
++      assert.ok(url.endsWith('/2027.json'));
++      return new Response(cuerpo);
++    };
++    assert.match(await iniciar(), /conserva/);
++    assert.equal(copia,null);
++    cuerpo = raw;
++    assert.equal(await iniciar(false), 'Calendario actualizado.');
++    assert.equal(diaLiturgico(fecha).fuente, 'cee');
++    assert.equal(diaLiturgico('2027-11-27').fuente, 'cee');
++    assert.equal(diaLiturgico('2027-11-28').color, 'verde');
++    assert.equal(await iniciar(false), '');
++    assert.equal(consultas,2);
++    assert.equal(await iniciar(), 'Calendario al día.');
++    assert.equal(consultas,3);
++    const otro = await import(modulo + '#recarga');
++    otro.calendarioRemoto(copia,guardar);
++    assert.equal(otro.diaLiturgico(fecha).fuente,'cee');
++    indice = { version: 1, ediciones:[base] };
++    assert.match(await iniciar(), /conserva/);
++    delete dias[fecha];
++    cuerpo = JSON.stringify(dias);
++    indice.ediciones.push({ ...ed, sha256: createHash('sha256').update(cuerpo).digest('hex') });
++    assert.match(await iniciar(), /conserva/);
++    assert.ok(copia.nuevas[0].dias[fecha]);
++    assert.deepEqual(diaLiturgico('2027-01-11').citas,['Heb 1, 1-6','Sal 96','Mc 1, 14-20']);
++  } finally { global.fetch = antes; }
++});
 diff --git a/react/pruebas/propio.test.mjs b/react/pruebas/propio.test.mjs
 new file mode 100644
 index 0000000..0c21efd
@@ -193,6 +260,25 @@ index 0000000..12236ac
 +    return await leerApendice(new Uint8Array(await r.arrayBuffer()),f);
 +  }finally{clearTimeout(reloj)}
 +}
+diff --git a/react/src/calendario.ts b/react/src/calendario.ts
+index 2e8af4a..181b360 100644
+--- a/react/src/calendario.ts
++++ b/react/src/calendario.ts
+@@ -17,8 +17,12 @@ import oficial from './datos/calendario-cee.json';
+ 
+ export type Color = 'morado' | 'blanco' | 'rojo' | 'verde' | 'rosa';
+ export type Tiempo = 'adviento' | 'navidad' | 'cuaresma' | 'triduo' | 'pascua' | 'ordinario';
+-type Oficial = { c: string; t?: string; r?: string; o?: { t: string; r: string }[]; p?: string[]; l?: string[] };
+-const cee = oficial as Record<string, Oficial>;
++export type Oficial = { c: string; t?: string; r?: string; o?: { t: string; r: string }[]; p?: string[]; l?: string[] };
++let cee: Record<string, Oficial> = oficial;
++export const versionCalendario = () => cee;
++export function usarOficial(dias: Record<string, Oficial>) {
++  cee = { ...cee, ...dias };
++}
+ export type DiaLiturgico = {
+   titulo: string;
+   rango?: string;
 diff --git a/react/src/ciclos.css b/react/src/ciclos.css
 new file mode 100644
 index 0000000..4ab9fe6
@@ -788,10 +874,10 @@ index 0000000..4d3a5d2
 +  "430": {"id":"7493285544225607508","url":"2017/11/misal-romano-tercera-edicion-los-santos.html","revision":"f454dc62982d1ac747df84e751645c8a4f6ff12a179486764f6102472136dc0a","p":[[[4,6]],[[7,14]],[[14,19]],[[21,23]],[[23,31]]],"md":"12-28","santo":"Los Santos Inocentes"}
 +}
 diff --git a/react/src/dias.ts b/react/src/dias.ts
-index ac6ba44..db50b62 100644
+index ac6ba44..04d9f05 100644
 --- a/react/src/dias.ts
 +++ b/react/src/dias.ts
-@@ -1,9 +1,12 @@
+@@ -1,12 +1,21 @@
  import { useCallback, useEffect, useRef, useState } from 'react';
 +import { sabado, domingo, cargar } from './propio';
 +import { formularios, propioDe } from './ciclos';
@@ -802,11 +888,20 @@ index ac6ba44..db50b62 100644
  import { keep, read, type Days, type Position, type Day } from './modelo';
  
 -export function useDays(notify: (text: string) => void) {
++import { calendarioRemoto } from './ediciones';
++import { versionCalendario } from './calendario';
++
++const calendario = calendarioRemoto(read('calendario-cee', null), datos => keep('calendario-cee', datos));
++
 +export function useDays(notify: (text: string) => void, mostrarPropio: boolean) {
    const [today, setToday] = useState<string>(now);
    const [days, setDays] = useState<Days>(() => read('dias', {}));
    const [loading, setLoading] = useState(false);
-@@ -16,17 +19,28 @@ export function useDays(notify: (text: string) => void) {
++  const [, setCalendario] = useState(versionCalendario);
+   const request = useRef<AbortController | null>(null);
+   const updated = useRef(0);
+   const refresh = useCallback(
+@@ -16,22 +25,43 @@ export function useDays(notify: (text: string) => void) {
        const timeout = setTimeout(() => controller.abort(), 11000);
        setLoading(true);
        try {
@@ -818,6 +913,9 @@ index ac6ba44..db50b62 100644
 -        if (!response.ok) throw Error('Lecturas no disponibles');
 -        const data = await response.json();
          const saved = read<Days>('dias', {});
+-        merge(saved, data, true, read<Position[]>('marcas', []));
+-        updated.current = Date.now();
+-        if (!controller.signal.aborted) {
 +        const data = { dias: {} as Days };
 +        const ensayo = [sabado, domingo].filter(k=>k===fecha||today===sabado||today===domingo).map(async k => {
 +          if (saved[k]?.mcd && !manual) return;
@@ -834,16 +932,33 @@ index ac6ba44..db50b62 100644
 +            data.dias[k] = { ...v, mcd };
 +          }
 +        });
++        const consulta = calendario(now(), manual, controller.signal).then(estado => {
++          if (request.current === controller) setCalendario(versionCalendario());
++          return estado;
++        });
++        // Las lecturas quedan disponibles aunque GitHub tarde en contestar.
 +        await Promise.allSettled([...ensayo, publicado]);
-+        if (controller.signal.aborted && request.current !== controller) return;
-         merge(saved, data, true, read<Position[]>('marcas', []));
-         updated.current = Date.now();
--        if (!controller.signal.aborted) {
-+        if (request.current === controller) {
++        if (request.current !== controller) return;
++        let mensaje = 'Se conservan las lecturas guardadas.';
++        try {
++          merge(saved, data, true, read<Position[]>('marcas', []));
++          updated.current = Date.now();
            const stored = keep('dias', saved);
            setDays((current) => (JSON.stringify(saved) === JSON.stringify(current) ? current : saved));
-           if (!stored) notify('No hay espacio para guardar las lecturas sin conexión.');
-@@ -42,7 +56,7 @@ export function useDays(notify: (text: string) => void) {
+-          if (!stored) notify('No hay espacio para guardar las lecturas sin conexión.');
+-          else if (manual) notify(resultadoLecturas(data.dias, saved, fecha, source));
+-        }
++          if (!stored) {
++            mensaje = 'No hay espacio para guardar las lecturas sin conexión.';
++            if (!manual) notify(mensaje);
++          } else if (manual) mensaje = resultadoLecturas(data.dias, saved, fecha, source);
++        } catch { /* No se han recibido lecturas válidas. */ }
++        const estado = await consulta;
++        if (manual && request.current === controller) notify(estado + ' ' + mensaje);
+       } catch {
+         if (manual) notify('No se pudo actualizar. Se conservan las lecturas guardadas.');
+       } finally {
+@@ -42,7 +72,7 @@ export function useDays(notify: (text: string) => void) {
          }
        }
      },
@@ -852,7 +967,7 @@ index ac6ba44..db50b62 100644
    );
    useEffect(() => {
      const resume = () => {
-@@ -64,6 +78,11 @@ export function useDays(notify: (text: string) => void) {
+@@ -64,6 +94,11 @@ export function useDays(notify: (text: string) => void) {
        document.removeEventListener('visibilitychange', resume);
      };
    }, [today, refresh]);
@@ -864,6 +979,100 @@ index ac6ba44..db50b62 100644
    return { today, days, loading, refresh };
  }
  export function preferred(days: Days, date: string, source: string): Day | undefined {
+diff --git a/react/src/ediciones.ts b/react/src/ediciones.ts
+new file mode 100644
+index 0000000..166639c
+--- /dev/null
++++ b/react/src/ediciones.ts
+@@ -0,0 +1,88 @@
++import { adviento, usarOficial, type Oficial } from './calendario';
++import { validarBytes } from './ciclos';
++
++const raiz = 'https://raw.githubusercontent.com/Aguillenpeche/MisalRomanoMovil/main/prueba-propio/cee/';
++const base = 2026;
++const dia = 86400000;
++type Ficha = { inicio: number; hasta: string; sha256: string };
++type Edicion = Ficha & { dias: Record<string, Oficial> };
++type Guardado = { comprobado: string; nuevas: Edicion[] };
++type Guardar = (datos: Guardado) => boolean;
++const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
++const texto = (s: unknown) => typeof s === 'string' && s.length <= 220 && !s.includes('<');
++
++function ficha(f: Ficha, y: number) {
++  return f.inicio === y && /^[a-f0-9]{64}$/.test(f.sha256)
++    && /^\d{4}-\d\d-\d\d$/.test(f.hasta) && iso(Date.parse(f.hasta)) === f.hasta
++    && f.hasta >= iso(adviento(y + 1) - dia) && f.hasta <= (y + 1) + '-12-31';
++}
++
++function completa(ed: Edicion, y: number) {
++  if (!ficha(ed, y)) return false;
++  const inicio = adviento(y);
++  const n = (Date.parse(ed.hasta) - inicio) / dia + 1;
++  if (Object.keys(ed.dias).length !== n) return false;
++  for (let i = 0; i < n; ++i) {
++    const d = ed.dias[iso(inicio + i * dia)];
++    if (!d || !texto(d.c) || (d.t !== undefined && !texto(d.t)) || (d.r !== undefined && !texto(d.r))
++      || (d.l !== undefined && !(Array.isArray(d.l) && d.l.every(texto)))
++      || (d.p !== undefined && !(Array.isArray(d.p) && d.p.every(p => /^pf\d\d\/pf-[a-z0-9-]+$/.test(p))))
++      || (d.o !== undefined && !(Array.isArray(d.o) && d.o.every(o => texto(o.t) && texto(o.r))))) return false;
++  }
++  return true;
++}
++
++// Solo se añaden calendarios posteriores al incluido en la prueba. Nunca se modifican las lecturas.
++export function calendarioRemoto(guardado: Guardado | null, guardar: Guardar) {
++  let actuales: Edicion[] = [];
++  let ultima = '';
++  try {
++    if (guardado && Array.isArray(guardado.nuevas)
++      && guardado.nuevas.every((ed, i) => completa(ed, base + i + 1))) {
++      actuales = guardado.nuevas;
++      ultima = guardado.comprobado;
++      actuales.forEach(ed => usarOficial(ed.dias));
++    }
++  } catch { /* La aplicación siempre incluye el calendario de partida. */ }
++
++  return async (hoy: string, manual: boolean, signal: AbortSignal) => {
++    if (!manual && ultima === hoy) return '';
++    async function consultar(ruta: string) {
++      const r = await fetch(raiz + ruta, { signal, credentials: 'omit', cache: 'no-store' });
++      if (!r.ok) throw Error('Descarga del calendario');
++      return r;
++    }
++    try {
++      const indice = await (await consultar('indice.json')).json();
++      const lista: Ficha[] = indice.ediciones;
++      if (indice.version !== 1 || !Array.isArray(lista) || lista.length <= actuales.length
++        || lista.length > 75 || !lista.every((f, i) => ficha(f, base + i))
++        || lista[0].hasta !== '2027-12-31') throw Error('Índice no válido');
++      const nuevas: Edicion[] = [];
++      for (const f of lista.slice(1)) {
++        const previa = actuales[nuevas.length];
++        if (previa && previa.hasta > f.hasta) throw Error('Edición recortada');
++        if (previa && previa.sha256 === f.sha256 && previa.hasta === f.hasta) {
++          nuevas.push(previa);
++          continue;
++        }
++        const raw = await (await consultar(f.inicio + '.json')).arrayBuffer();
++        if (raw.byteLength > 600000) throw Error('Tamaño de calendario');
++        await validarBytes(new Uint8Array(raw), f.sha256);
++        const ed = { ...f, dias: JSON.parse(new TextDecoder().decode(raw)) };
++        if (!completa(ed, f.inicio)) throw Error('Edición incompleta');
++        nuevas.push(ed);
++      }
++      if (signal.aborted) throw Error('Consulta cancelada');
++      const cambio = nuevas.some((ed, i) => ed !== actuales[i]);
++      const persistido = guardar({ comprobado: hoy, nuevas });
++      if (cambio) nuevas.forEach(ed => usarOficial(ed.dias));
++      actuales = nuevas;
++      ultima = hoy;
++      if (cambio && !persistido) return 'Calendario actualizado solo para esta sesión.';
++      return cambio ? 'Calendario actualizado.' : 'Calendario al día.';
++    } catch {
++      return 'Se conserva el calendario guardado.';
++    }
++  };
++}
 diff --git a/react/src/insertar.ts b/react/src/insertar.ts
 new file mode 100644
 index 0000000..fdcc39e
@@ -1811,12 +2020,13 @@ index d224ae8..8755da7 100644
                </button>
              ))}
 diff --git a/react/src/ui/Mes.tsx b/react/src/ui/Mes.tsx
-index a575750..f8190a0 100644
+index a575750..19593e0 100644
 --- a/react/src/ui/Mes.tsx
 +++ b/react/src/ui/Mes.tsx
 @@ -1,6 +1,7 @@
  import { useMemo, useState } from 'react';
- import { coloresMuestra, diaLiturgico, nombreColor } from '../calendario';
+-import { coloresMuestra, diaLiturgico, nombreColor } from '../calendario';
++import { coloresMuestra, diaLiturgico, nombreColor, versionCalendario } from '../calendario';
  import { dateKey, formatDate, fromDate, fullDate } from '../lectura/utilidades.js';
 +import { formularios, propioDe, obraDe } from '../ciclos';
  import { preferred } from '../dias';
@@ -1839,7 +2049,24 @@ index a575750..f8190a0 100644
    const [picked, setPicked] = useState(current);
    const [consulted, setConsulted] = useState('');
    const [agenda, setAgenda] = useState(false);
-@@ -51,7 +53,8 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+@@ -34,6 +36,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+   const first = fromDate(month + '-01');
+   const mes = first.toLocaleDateString('es-ES', { month: 'long' });
+   const label = mes[0].toUpperCase() + mes.slice(1) + ' de ' + first.getFullYear();
++  const calendario = versionCalendario();
+   const dates = useMemo(() => {
+     const d = fromDate(month + '-01');
+     const arr = [];
+@@ -43,7 +46,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+       d.setDate(d.getDate() + 1);
+     }
+     return arr;
+-  }, [month]);
++  }, [month, calendario]);
+   function move(n: number) {
+     const d = fromDate(month + '-01');
+     d.setMonth(d.getMonth() + n + 1, 0);
+@@ -51,7 +54,8 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
      if (d.getFullYear() >= 1900 && d.getFullYear() <= 2099) setPicked(dateKey(d));
    }
    const info = diaLiturgico(picked);
@@ -1849,7 +2076,7 @@ index a575750..f8190a0 100644
    return (
      <div className="mensual">
        <div className="mes-cab">
-@@ -182,6 +185,9 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+@@ -182,6 +186,9 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
            )
          )}
        </div>
@@ -1859,6 +2086,15 @@ index a575750..f8190a0 100644
        <div className="botones-mes">
          <button className="btn principal" onClick={() => go('lecturas/' + picked)}>
            <Icon name="book-open" />
+@@ -189,7 +196,7 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+         </button>
+         <button
+           className="btn"
+-          aria-label="Actualizar lecturas"
++          aria-label="Actualizar lecturas y calendario"
+           disabled={loading}
+           onClick={() => {
+             setConsulted(picked);
 diff --git a/react/src/ui/barras.tsx b/react/src/ui/barras.tsx
 index f1b05a6..8d63dc0 100644
 --- a/react/src/ui/barras.tsx
