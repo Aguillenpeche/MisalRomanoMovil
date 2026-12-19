@@ -1,24 +1,24 @@
 diff --git a/react/package-lock.json b/react/package-lock.json
-index 501361d..6a8e128 100644
+index 501361d..7317b10 100644
 --- a/react/package-lock.json
 +++ b/react/package-lock.json
 @@ -1,12 +1,12 @@
  {
    "name": "misal-romano-react",
 -  "version": "0.4.0",
-+  "version": "0.5.0",
++  "version": "0.5.1",
    "lockfileVersion": 3,
    "requires": true,
    "packages": {
      "": {
        "name": "misal-romano-react",
 -      "version": "0.4.0",
-+      "version": "0.5.0",
++      "version": "0.5.1",
        "dependencies": {
          "@fontsource-variable/manrope": "5.3.2",
          "react": "19.3.1",
 diff --git a/react/package.json b/react/package.json
-index 27ce797..7732b6e 100644
+index 27ce797..e9bcd56 100644
 --- a/react/package.json
 +++ b/react/package.json
 @@ -1,7 +1,7 @@
@@ -26,7 +26,7 @@ index 27ce797..7732b6e 100644
    "name": "misal-romano-react",
    "private": true,
 -  "version": "0.4.0",
-+  "version": "0.5.0",
++  "version": "0.5.1",
    "type": "module",
    "engines": {
      "node": ">=22.12"
@@ -265,6 +265,36 @@ index 0000000..0c21efd
 +  assert.equal(lugarEnOrdinario('ref-antifona-comunion'), 't-c05-38');
 +  assert.equal(lugarEnOrdinario('t-c04-18'), 't-c04-18');
 +});
+diff --git a/react/pruebas/versionPrueba.test.mjs b/react/pruebas/versionPrueba.test.mjs
+new file mode 100644
+index 0000000..aed638b
+--- /dev/null
++++ b/react/pruebas/versionPrueba.test.mjs
+@@ -0,0 +1,24 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { buildSync } from 'esbuild';
++import { readFileSync } from 'node:fs';
++
++const { outputFiles } = buildSync({
++  entryPoints: ['src/versionPrueba.ts'], bundle: true, format: 'esm', write: false,
++});
++const { compararVersion } = await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
++const { version } = JSON.parse(readFileSync('package.json'));
++const actual = { app:'misal-prueba-propio', version, entrada:'assets/index-Abc_1.js' };
++test('La prueba solo ofrece una edición posterior de esta misma aplicación', () => {
++  assert.equal(compararVersion(actual),null);
++  assert.equal(compararVersion({...actual,version:'0.4.0'}),null);
++  assert.ok(compararVersion({...actual,version:'9.0.0'}));
++  for (const cambios of [{app:'misal'}, {version:'pendiente'}, {entrada:'https://otro.example/app.js'}, {entrada:'../index.js'}])
++    assert.throws(() => compararVersion({...actual,...cambios}));
++});
++test('El número y el script del aviso coinciden con la edición compilada', {skip: process.env.VITE_PRUEBA_PROPIO!=='1'}, () => {
++  const publicada=JSON.parse(readFileSync('dist/version.json'));
++  assert.equal(publicada.version,version);
++  assert.equal(compararVersion(publicada),null);
++  assert.ok(readFileSync('dist/index.html','utf8').includes('./'+publicada.entrada));
++});
 diff --git a/react/scripts/libro.mjs b/react/scripts/libro.mjs
 index a297872..dd17b2b 100644
 --- a/react/scripts/libro.mjs
@@ -278,6 +308,23 @@ index a297872..dd17b2b 100644
    const page = document.getElementById('p-' + key);
    if (!page) throw Error('Falta el capítulo ' + key);
    const title =
+diff --git a/react/scripts/offline.mjs b/react/scripts/offline.mjs
+index 7d80fbd..807abc7 100644
+--- a/react/scripts/offline.mjs
++++ b/react/scripts/offline.mjs
+@@ -23,3 +23,12 @@ writeFileSync(
+     .replace('__HASH__', sha.digest('hex').slice(0, 16))
+     .replace('__FILES__', JSON.stringify(all.map((f) => (f === 'index.html' ? './' : f)))),
+ );
++
++// Esta ruta de prueba usa su propio aviso y nunca instala un trabajador sobre la aplicación habitual.
++if (process.env.VITE_PRUEBA_PROPIO === '1') {
++  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
++  const entrada = all.find((f) => /^assets\/index-[\w-]+\.js$/.test(f));
++  if (!entrada || !readFileSync('dist/index.html','utf8').includes(entrada))
++    throw new Error('No se encuentra el código de la prueba');
++  writeFileSync('dist/version.json', JSON.stringify({ app: 'misal-prueba-propio', version, entrada }) + '\n');
++}
 diff --git a/react/src/apendice.ts b/react/src/apendice.ts
 new file mode 100644
 index 0000000..12236ac
@@ -1164,10 +1211,10 @@ index 0000000..fc5fd43
 +}
 diff --git a/react/src/estado-cee.css b/react/src/estado-cee.css
 new file mode 100644
-index 0000000..a6858af
+index 0000000..e175557
 --- /dev/null
 +++ b/react/src/estado-cee.css
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,186 @@
 +/* El acceso a la vigencia queda junto a las acciones diarias de la portada. */
 +.portada-misal .accesos > .acceso-calendario {
 +  grid-column:1 / -1;
@@ -1234,15 +1281,6 @@ index 0000000..a6858af
 +}
 +.mensual .estado-cee .btn .ico { color:inherit; flex:none; }
 +.mensual .estado-cee .btn:disabled { opacity:.78; }
-+html .mensual .botones-mes .btn.principal {
-+  color:var(--ink);
-+  border:1px solid var(--line);
-+  background:var(--card);
-+  margin:0;
-+  min-height:46px;
-+  font-size:15px;
-+}
-+html .mensual .botones-mes .btn.principal .ico { color:var(--app); }
 +@media(max-width:355px) {
 +  .vigencia-cee {font-size:14px;}
 +  .vigencia-cee > span {font-size:11px; padding:4px 7px;}
@@ -1252,6 +1290,117 @@ index 0000000..a6858af
 +  .estado-cee button[aria-busy=true] .ico {animation:girar-cee 1.4s linear infinite;}
 +  @keyframes girar-cee { to {transform: rotate(360deg);} }
 +}
++
++/* Cabecera y acciones fuera del área desplazable. La zona de lectura
++   termina antes del pie, aunque haya seis semanas o varias memorias. */
++#dialogo[open][data-dialogo="calendar"] {
++  --lateral-mes:clamp(16px,5vw,22px);
++  display:flex;
++  flex-direction:column;
++  overflow:hidden;
++  max-height:calc(100vh - var(--top) - 16px);
++  max-height:calc(100dvh - var(--top) - 16px);
++  width:min(520px,calc(100% - var(--side-safe) * 2 - 28px));
++}
++#dialogo[data-dialogo="calendar"] .modal-header { flex:none; }
++#dialogo[data-dialogo="calendar"] .modal-content,
++#dialogo[data-dialogo="calendar"] .mensual {
++  padding:0;
++  display:flex;
++  flex-direction:column;
++  min-height:0;
++  overflow:hidden;
++}
++#dialogo[data-dialogo="calendar"] .mes-contenido {
++  min-height:0;
++  overflow:auto;
++  overscroll-behavior:contain;
++  padding:13px var(--lateral-mes) 17px;
++  scroll-padding-block:12px;
++}
++.mes-contenido .detalle-dia { margin-top:5px; }
++#dialogo[data-dialogo="calendar"] .botones-mes {
++  display:flex;
++  flex:none;
++  align-items:stretch;
++  gap:10px;
++  margin:0;
++  padding:14px var(--lateral-mes) 18px;
++  border-top:1px solid var(--line);
++  background:var(--paper);
++}
++#dialogo .mensual .botones-mes button {
++  display:flex;
++  align-items:center;
++  justify-content:center;
++  gap:7px;
++  min-width:0;
++  width:auto;
++  flex:1 1 0;
++  padding:12px 6px;
++  min-height:52px;
++  margin:0;
++  border:1px solid transparent;
++  border-radius:14px;
++  font:760 16px/1.26 var(--fu);
++  letter-spacing:-.02em;
++  text-wrap:balance;
++  text-align:center;
++}
++#dialogo .mensual .botones-mes .principal {
++  background:var(--action);
++  color:var(--on-action);
++  box-shadow:0 3px 8px #5e182823;
++}
++#dialogo .mensual .botones-mes .acceso-propio {
++  color:var(--ink);
++  background:var(--card);
++  border-color:var(--line);
++  box-shadow:none;
++}
++#dialogo .mensual .botones-mes .ico { flex:none; width:19px; height:19px; color:inherit; }
++#dialogo .mensual .botones-mes .acceso-propio .ico { color:var(--app); }
++@media(max-width:600px) {
++  #dialogo[open][data-dialogo="calendar"] { width:100%; }
++  #dialogo[data-dialogo="calendar"] .botones-mes {
++    padding-bottom:calc(var(--bottom) + 18px);
++  }
++}
++@media(max-width:374px) {
++  #dialogo .mensual .botones-mes button { font-size:15px; gap:5px; }
++  #dialogo .mensual .botones-mes .acceso-propio .ico { display:none; }
++}
++@media(max-height:500px) {
++  #dialogo[open][data-dialogo="calendar"] { max-height:calc(100dvh - 2 * max(var(--top),var(--bottom)) - 16px); margin:auto; border-radius:18px; }
++  #dialogo[data-dialogo="calendar"] .modal-header { padding-block:4px; }
++  #dialogo[data-dialogo="calendar"] .botones-mes { padding-block:9px; }
++  #dialogo .mensual .botones-mes button { min-height:50px; }
++}
++@media(min-height:701px) and (max-width:600px) {
++  .mensual .mes-dias button { height:clamp(39px,5.15dvh,46px); }
++}
++@media(min-width:601px) and (min-height:501px) {
++  #dialogo[open][data-dialogo="calendar"] {
++    max-height:calc(100dvh - 2 * max(var(--top),var(--bottom)) - 28px);
++  }
++}
++
++#ajustes .buscar-version {
++  color:var(--app);
++  min-height:44px;
++  font-weight:710;
++}
++.version-prueba { text-align:center; padding:6px 0; color:var(--ink); }
++.version-prueba .simbolo-version {
++  display:grid;place-items:center;
++  margin:2px auto 16px;
++  width:52px;height:52px;border-radius:50%;
++  color:var(--app);background:var(--tint);
++}
++.version-prueba .simbolo-version .ico { width:26px;height:26px;color:inherit; }
++.version-prueba strong { display:block;font:800 20px/1.26 var(--fu);letter-spacing:-.025em; }
++.version-prueba p { margin:9px auto 18px;font:550 15px/1.45 var(--fu);color:var(--soft);text-wrap:balance; }
++.version-prueba .btn { min-height:50px; }
 diff --git a/react/src/insertar.ts b/react/src/insertar.ts
 new file mode 100644
 index 0000000..fdcc39e
@@ -1481,7 +1630,7 @@ index 0000000..58ea4a2
 +  return { titulo:limpio(d.day_title),lecturas };
 +}
 diff --git a/react/src/main.tsx b/react/src/main.tsx
-index 4152419..50bcd73 100644
+index 4152419..eb91fd8 100644
 --- a/react/src/main.tsx
 +++ b/react/src/main.tsx
 @@ -6,8 +6,14 @@ import './react.css';
@@ -1499,7 +1648,35 @@ index 4152419..50bcd73 100644
  import { Copias } from './Copias.jsx';
  import { copiasMisal } from './copiasMisal.js';
  import { colores, fondoEfectivo, fondoGuardado } from './fondo';
-@@ -96,7 +102,7 @@ function App() {
+@@ -36,7 +42,8 @@ import { Mes } from './ui/Mes';
+ import { Preparar, Buscar, Indice, Marcadores, Dialogo } from './ui/dialogos';
+ import { useVoice, Reproductor, VozAvanzada } from './ui/voz';
+ import { Instalar, useInstall } from './ui/instalar';
+-import { version } from '../package.json';
++import { useAvisoPrueba, VersionPrueba } from './ui/Version';
++import type { Publicada } from './versionPrueba';
+ 
+ function useKeepAwake(active: boolean) {
+   useEffect(() => {
+@@ -84,7 +91,16 @@ const theme = guardados.theme === undefined ? defaults.theme : fondoGuardado(gua
+ if (guardados.theme && guardados.theme !== theme) keep('ajustes', { ...guardados, theme });
+ 
+ function App() {
+-  const [dialog, setDialog] = useState<DialogName | null>(null);
++  const [dialog, setDialog] = useState<DialogName | null>(() =>
++    new URLSearchParams(location.search).get('actualizar') === '1' ? 'version' : null);
++  const [nueva, setNueva] = useState<Publicada | null>(null);
++  useEffect(() => {
++    const url = new URL(location.href);
++    if (url.searchParams.get('actualizar') === '1') {
++      url.searchParams.delete('actualizar');
++      history.replaceState(history.state, '', url.href);
++    }
++  }, []);
+   const [panel, setPanel] = useState(false);
+   const [simpleFocus, setFocus] = useState(false);
+   const [message, setMessage] = useState('');
+@@ -96,7 +112,7 @@ function App() {
      setMessage(text);
      if (text) timeout.current = window.setTimeout(() => setMessage(''), 3200);
    }, []);
@@ -1508,18 +1685,20 @@ index 4152419..50bcd73 100644
    const [prepared, setPrepared] = useState<Plan>(() =>
      read('preparacion', { day: today, pf: '', pe: '' }),
    );
-@@ -140,7 +146,9 @@ function App() {
+@@ -140,7 +156,11 @@ function App() {
      };
    }, [copias]);
    const { key, day, route, reading } = nav.current;
 -  const guided = key === 'guia';
++  useAvisoPrueba(key === 'index' && !panel && !dialog && voice.playback === 'idle' && !voice.preview.playing,
++    remota => { setNueva(remota); setDialog('version'); });
 +  const rito = key === 'guia' ? obraDe(day) : undefined;
 +  const especial = rito && (rito.n===93 || rito.n===95) ? rito : undefined;
 +  const guided = key === 'guia' && !especial;
    const focus = guided || (simpleFocus && key !== 'index');
    useLayoutEffect(() => {
      if (key === 'index' || guided) setFocus(false);
-@@ -197,8 +205,15 @@ function App() {
+@@ -197,8 +217,15 @@ function App() {
    }, [dialog, panel, voice.player]);
    function change(values: Partial<Prefs>) {
      const node = reading && nav.top();
@@ -1537,7 +1716,30 @@ index 4152419..50bcd73 100644
      const settings = { ...prefs, ...values };
      setPrefs(settings);
      if (!keep('ajustes', settings)) notify('No se pudieron guardar los ajustes.');
-@@ -306,7 +321,7 @@ function App() {
+@@ -260,19 +287,9 @@ function App() {
+     notify('');
+     void refresh(true, fecha, prefs.source);
+   };
+-  async function buscarVersion() {
+-    close();
+-    notify('Buscando una versión nueva…');
+-    const r = await app.buscar();
+-    notify(
+-      r === 'al-dia'
+-        ? 'Ya tienes la última versión (' + version + ').'
+-        : r === 'ofrecida'
+-          ? ''
+-          : r === 'sin-conexion'
+-            ? 'No hay conexión. Inténtalo de nuevo con internet.'
+-            : 'No se ha podido comprobar ahora. Inténtalo más tarde.',
+-    );
++  function buscarVersion() {
++    setNueva(null);
++    open('version');
+   }
+   function menu() {
+     return (
+@@ -306,7 +323,7 @@ function App() {
            </Button>
          )}
          <Button action={() => open('calendar')} icon="calendar-days">
@@ -1546,7 +1748,7 @@ index 4152419..50bcd73 100644
          </Button>
          <Button action={() => open('plan')} icon="book-marked">
            Preparar la Misa
-@@ -314,12 +329,6 @@ function App() {
+@@ -314,17 +331,13 @@ function App() {
          <Button action={() => open('copias')} icon="clock-3" style="indice-link abrir-copias">
            Copias de seguridad
          </Button>
@@ -1559,7 +1761,14 @@ index 4152419..50bcd73 100644
        </>
      );
    }
-@@ -347,13 +356,14 @@ function App() {
+   function content() {
+     switch (dialog) {
++      case 'version':
++        return <VersionPrueba inicial={nueva} cerrar={close} />;
+       case 'more':
+         return menu();
+       case 'copias':
+@@ -347,13 +360,14 @@ function App() {
        case 'calendar':
          return (
            <Mes
@@ -1576,16 +1785,16 @@ index 4152419..50bcd73 100644
              loading={loading}
            />
          );
-@@ -396,7 +406,7 @@ function App() {
+@@ -396,7 +410,7 @@ function App() {
          toggle={() => setPanel(!panel)}
        />
        <Presencia>
 -        {panel && <Ajustes prefs={prefs} change={change} advanced={() => open('advanced')} />}
-+        {panel && <Ajustes prefs={prefs} change={change} advanced={() => open('advanced')} calendario={() => open('calendar')} />}
++        {panel && <Ajustes buscarVersion={buscarVersion} prefs={prefs} change={change} advanced={() => open('advanced')} calendario={() => open('calendar')} />}
        </Presencia>
        <main id="contenido" tabIndex={-1}>
          <section
-@@ -407,15 +417,22 @@ function App() {
+@@ -407,15 +421,22 @@ function App() {
          >
            {key === 'index' ? (
              <Portada
@@ -1610,18 +1819,21 @@ index 4152419..50bcd73 100644
                today={today}
                liturgia={liturgia}
 diff --git a/react/src/modelo.ts b/react/src/modelo.ts
-index 17d058a..6979a29 100644
+index 17d058a..a10f8cb 100644
 --- a/react/src/modelo.ts
 +++ b/react/src/modelo.ts
-@@ -24,6 +24,7 @@ export type Prefs = {
+@@ -24,8 +24,10 @@ export type Prefs = {
    voice: string;
    rate: number;
    source: 'cr' | 'mcd';
 +  mostrarPropio: boolean;
  };
  export type DialogName =
++  | 'version'
    | 'elegirPF'
-@@ -68,7 +69,7 @@ export function parseRoute(hash: string, today: string) {
+   | 'elegirPE'
+   | 'momentos'
+@@ -68,7 +70,7 @@ export function parseRoute(hash: string, today: string) {
    };
  }
  export type Route = ReturnType<typeof parseRoute>;
@@ -1630,7 +1842,7 @@ index 17d058a..6979a29 100644
  export function read<T>(key: string, fallback: T): T {
    try {
      return JSON.parse(localStorage.getItem(prefix + key) ?? 'null') ?? fallback;
-@@ -100,6 +101,7 @@ export const defaults: Prefs = {
+@@ -100,6 +102,7 @@ export const defaults: Prefs = {
    theme: 'auto',
    align: 'justify',
    source: defaultSource,
@@ -2228,7 +2440,7 @@ index d224ae8..8755da7 100644
                </button>
              ))}
 diff --git a/react/src/ui/Mes.tsx b/react/src/ui/Mes.tsx
-index a575750..9bd24dc 100644
+index a575750..3ce2ad6 100644
 --- a/react/src/ui/Mes.tsx
 +++ b/react/src/ui/Mes.tsx
 @@ -1,8 +1,10 @@
@@ -2295,7 +2507,7 @@ index a575750..9bd24dc 100644
    function move(n: number) {
      const d = fromDate(month + '-01');
      d.setMonth(d.getMonth() + n + 1, 0);
-@@ -51,9 +66,27 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+@@ -51,154 +66,165 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
      if (d.getFullYear() >= 1900 && d.getFullYear() <= 2099) setPicked(dateKey(d));
    }
    const info = diaLiturgico(picked);
@@ -2304,53 +2516,272 @@ index a575750..9bd24dc 100644
 +  const n=propioDe(picked);
    return (
      <div className="mensual">
-+      <section className="estado-cee" aria-label="Actualización del calendario">
-+        <div className="vigencia-cee">
-+          <strong>CEE · Hasta el <time dateTime={hasta}>{fechaVisible(hasta)}</time></strong>
-+          <span>{hasta < today ? 'Vencido' : 'Automático'}</span>
+-      <div className="mes-cab">
+-        <Tool icon="chevron-left" label="Mes anterior" action={() => move(-1)} />
+-        <label className="fecha-mes">
+-          {label}
+-          <Icon name="chevron-down" />
+-          <input
+-            aria-label="Ir a una fecha"
+-            type="date"
+-            min="1900-01-01"
+-            max="2099-12-31"
+-            value={picked}
+-            onChange={(e) => {
+-              if (fullDate(e.target.value) && e.target.validity.valid) setPicked(e.target.value);
+-            }}
+-          />
+-        </label>
+-        <Tool icon="chevron-right" label="Mes siguiente" action={() => move(1)} />
+-      </div>
+-      {agenda ? (
+-        <div className="mes-agenda" key={month} role="group" aria-label={label}>
+-          {dates
+-            .filter(({ info, key }) => info.rango || info.opciones?.length || fromDate(key).getDay() === 0)
+-            .map(({ key, info, n }) => (
+-              <button
+-                key={key}
+-                onClick={() => {
+-                  setPicked(key);
+-                  setAgenda(false);
+-                }}
+-              >
+-                <b>{n}</b>
+-                <Muestra color={info.color} />
+-                <span>
+-                  {info.titulo}
+-                  <small>{info.rango || (fromDate(key).getDay() === 0 ? 'Domingo' : '')}</small>
+-                  {info.opciones?.map((x) => (
+-                    <small key={x.t}>
+-                      {x.t} · {x.r}
+-                    </small>
+-                  ))}
+-                </span>
+-                {!!preferred(days, key, source) && <Icon name="check" />}
+-              </button>
++      <div className="mes-contenido">
++        <section className="estado-cee" aria-label="Actualización del calendario">
++          <div className="vigencia-cee">
++            <strong>CEE · Hasta el <time dateTime={hasta}>{fechaVisible(hasta)}</time></strong>
++            <span>{hasta < today ? 'Vencido' : 'Automático'}</span>
++          </div>
++          <div className="ultima-cee">{ultima}</div>
++          <button type="button" className="btn actualizar-cee" disabled={loading} onClick={actualizar}
++            aria-label="Actualizar calendario y lecturas" aria-busy={loading}>
++            <Icon name="refresh-cw" />
++            {loading ? 'Actualizando…' : 'Actualizar calendario y lecturas'}
++          </button>
++          <div role="status" aria-live="polite" className="resultado-cee">
++            {resultado?.fecha === picked ? resultado.texto
++              : fallo ? 'No se pudo comprobar. Se conserva el calendario disponible.'
++              : temporal ? 'Calendario disponible solo en esta sesión.' : ''}
++          </div>
++        </section>
++        <div className="mes-cab">
++          <Tool icon="chevron-left" label="Mes anterior" action={() => move(-1)} />
++          <label className="fecha-mes">
++            {label}
++            <Icon name="chevron-down" />
++            <input
++              aria-label="Ir a una fecha"
++              type="date"
++              min="1900-01-01"
++              max="2099-12-31"
++              value={picked}
++              onChange={(e) => {
++                if (fullDate(e.target.value) && e.target.validity.valid) setPicked(e.target.value);
++              }}
++            />
++          </label>
++          <Tool icon="chevron-right" label="Mes siguiente" action={() => move(1)} />
 +        </div>
-+        <div className="ultima-cee">{ultima}</div>
-+        <button type="button" className="btn actualizar-cee" disabled={loading} onClick={actualizar}
-+          aria-label="Actualizar calendario y lecturas" aria-busy={loading}>
-+          <Icon name="refresh-cw" />
-+          {loading ? 'Actualizando…' : 'Actualizar calendario y lecturas'}
-+        </button>
-+        <div role="status" aria-live="polite" className="resultado-cee">
-+          {resultado?.fecha === picked ? resultado.texto
-+            : fallo ? 'No se pudo comprobar. Se conserva el calendario disponible.'
-+            : temporal ? 'Calendario disponible solo en esta sesión.' : ''}
-+        </div>
-+      </section>
-       <div className="mes-cab">
-         <Tool icon="chevron-left" label="Mes anterior" action={() => move(-1)} />
-         <label className="fecha-mes">
-@@ -170,35 +203,22 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
-             {x.t} · {x.r}
-           </p>
-         ))}
++        {agenda ? (
++          <div className="mes-agenda" key={month} role="group" aria-label={label}>
++            {dates
++              .filter(({ info, key }) => info.rango || info.opciones?.length || fromDate(key).getDay() === 0)
++              .map(({ key, info, n }) => (
++                <button
++                  key={key}
++                  onClick={() => {
++                    setPicked(key);
++                    setAgenda(false);
++                  }}
++                >
++                  <b>{n}</b>
++                  <Muestra color={info.color} />
++                  <span>
++                    {info.titulo}
++                    <small>{info.rango || (fromDate(key).getDay() === 0 ? 'Domingo' : '')}</small>
++                    {info.opciones?.map((x) => (
++                      <small key={x.t}>
++                        {x.t} · {x.r}
++                      </small>
++                    ))}
++                  </span>
++                  {!!preferred(days, key, source) && <Icon name="check" />}
++                </button>
++              ))}
++          </div>
++        ) : (
++          <div className="mes-dias" role="group" aria-label={label}>
++            {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => (
++              <span key={d} aria-hidden="true">
++                {d}
++              </span>
+             ))}
++            {dates.map(({ key, info, n }) => {
++              const ready = !!preferred(days, key, source);
++              const description = [
++                formatDate(key),
++                info.titulo,
++                info.rango,
++                nombreColor(info.color),
++                ready ? 'Lecturas guardadas' : 'Sin descargar',
++              ]
++                .filter(Boolean)
++                .join(' · ');
++              return (
++                <button
++                  key={key}
++                  type="button"
++                  onClick={() => setPicked(key)}
++                  data-date={key}
++                  title={description}
++                  aria-label={description}
++                  aria-pressed={picked === key}
++                  aria-current={key === today ? 'date' : undefined}
++                  style={n === 1 ? { gridColumnStart: 1 + ((first.getDay() + 6) % 7) } : undefined}
++                >
++                  {n}
++                  <Muestra color={info.color} />
++                  {ready && <Icon name="check" />}
++                </button>
++              );
++            })}
++          </div>
++        )}
++        <div className="mes-leyenda">
++          <button onClick={() => setAgenda(!agenda)}>
++            <Icon name={agenda ? 'calendar-days' : 'list'} />
++            {agenda ? 'Calendario' : 'Celebraciones'}
++          </button>
++          <span>
++            <Icon name="check" /> Guardadas
++          </span>
++          <button
++            onClick={() => {
++              setPicked(today);
++              setAgenda(false);
++            }}
++          >
++            Hoy
++          </button>
+         </div>
+-      ) : (
+-        <div className="mes-dias" role="group" aria-label={label}>
+-          {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => (
+-            <span key={d} aria-hidden="true">
+-              {d}
+-            </span>
++        <div className="detalle-dia" aria-live="polite">
++          <div>
++            {formatDate(picked)}
++            {info.rango && <strong> · {info.rango}</strong>}
++          </div>
++          <h3>{info.titulo}</h3>
++          <div className="color-linea">
++            <Muestra color={info.color} />
++            {nombreColor(info.color)}
++            {info.fuente === 'calculo' ? ' · Calendario calculado' : ''}
++          </div>
++          {info.opciones?.map((x) => (
++            <p key={x.t}>
++              {x.t} · {x.r}
++            </p>
+           ))}
+-          {dates.map(({ key, info, n }) => {
+-            const ready = !!preferred(days, key, source);
+-            const description = [
+-              formatDate(key),
+-              info.titulo,
+-              info.rango,
+-              nombreColor(info.color),
+-              ready ? 'Lecturas guardadas' : 'Sin descargar',
+-            ]
+-              .filter(Boolean)
+-              .join(' · ');
+-            return (
+-              <button
+-                key={key}
+-                type="button"
+-                onClick={() => setPicked(key)}
+-                data-date={key}
+-                title={description}
+-                aria-label={description}
+-                aria-pressed={picked === key}
+-                aria-current={key === today ? 'date' : undefined}
+-                style={n === 1 ? { gridColumnStart: 1 + ((first.getDay() + 6) % 7) } : undefined}
+-              >
+-                {n}
+-                <Muestra color={info.color} />
+-                {ready && <Icon name="check" />}
+-              </button>
+-            );
+-          })}
+-        </div>
+-      )}
+-      <div className="mes-leyenda">
+-        <button onClick={() => setAgenda(!agenda)}>
+-          <Icon name={agenda ? 'calendar-days' : 'list'} />
+-          {agenda ? 'Calendario' : 'Celebraciones'}
+-        </button>
+-        <span>
+-          <Icon name="check" /> Guardadas
+-        </span>
+-        <button
+-          onClick={() => {
+-            setPicked(today);
+-            setAgenda(false);
+-          }}
+-        >
+-          Hoy
+-        </button>
+-      </div>
+-      <div className="detalle-dia" aria-live="polite">
+-        <div>
+-          {formatDate(picked)}
+-          {info.rango && <strong> · {info.rango}</strong>}
+-        </div>
+-        <h3>{info.titulo}</h3>
+-        <div className="color-linea">
+-          <Muestra color={info.color} />
+-          {nombreColor(info.color)}
+-          {info.fuente === 'calculo' ? ' · Calendario calculado' : ''}
+-        </div>
+-        {info.opciones?.map((x) => (
+-          <p key={x.t}>
+-            {x.t} · {x.r}
+-          </p>
+-        ))}
 -        {consulted === picked && message ? (
 -          <p role="status">{message}</p>
 -        ) : (
 -          !available && (
--            <p>
--              {info.citas?.length
--                ? 'Solo hay citas bíblicas para este día.'
--                : 'Las lecturas aún no están disponibles.'}
--            </p>
++          {!available && (
+             <p>
+               {info.citas?.length
+                 ? 'Solo hay citas bíblicas para este día.'
+                 : 'Las lecturas aún no están disponibles.'}
+             </p>
 -          )
-+        {!available && (
-+          <p>
-+            {info.citas?.length
-+              ? 'Solo hay citas bíblicas para este día.'
-+              : 'Las lecturas aún no están disponibles.'}
-+          </p>
-         )}
+-        )}
++          )}
++        </div>
        </div>
-+      {mostrarPropio && n!==undefined && formularios[n] && <button className="iniciar-guia acceso-propio" onClick={()=>go('guia/'+picked+'--cabecera-propio')}>
-+        <Icon name="cross"/>{n===93?'Celebración de la Pasión':n===95?'Vigilia pascual':'Seguir la Santa Misa'}<Icon name="chevron-right"/>
-+      </button>}
-       <div className="botones-mes">
-         <button className="btn principal" onClick={() => go('lecturas/' + picked)}>
+-      <div className="botones-mes">
+-        <button className="btn principal" onClick={() => go('lecturas/' + picked)}>
++      <div className="botones-mes" role="group" aria-label={'Acciones del ' + formatDate(picked)}>
++        <button type="button" className="btn principal" onClick={() => go('lecturas/' + picked)}>
            <Icon name="book-open" />
            {available ? 'Ver lecturas' : info.citas?.length ? 'Ver citas' : 'Ver el día'}
          </button>
@@ -2366,11 +2797,127 @@ index a575750..9bd24dc 100644
 -          <Icon name="refresh-cw" />
 -          {loading ? 'Cargando…' : 'Actualizar'}
 -        </button>
++        {mostrarPropio && n !== undefined && formularios[n] && (
++          <button type="button" className="iniciar-guia acceso-propio"
++            onClick={() => go('guia/' + picked + '--cabecera-propio')}>
++            <Icon name="cross" />
++            {n === 93 ? 'Pasión del Señor' : n === 95 ? 'Vigilia pascual' : 'Seguir la Misa'}
++          </button>
++        )}
        </div>
      </div>
    );
+diff --git a/react/src/ui/Version.tsx b/react/src/ui/Version.tsx
+new file mode 100644
+index 0000000..895d822
+--- /dev/null
++++ b/react/src/ui/Version.tsx
+@@ -0,0 +1,103 @@
++import { useEffect, useRef, useState } from 'react';
++import { version } from '../../package.json';
++import { consultarPrueba, abrirPrueba, type Publicada } from '../versionPrueba';
++import { Icon } from './elementos';
++
++// Las comprobaciones en segundo plano no interrumpen la lectura ni abren diálogos sobre otros.
++export function useAvisoPrueba(libre: boolean, avisar: (nueva: Publicada) => void) {
++  const visto = useRef('');
++  const estado = useRef({ libre, avisar });
++  estado.current = { libre, avisar };
++  useEffect(() => {
++    let pendiente: AbortController | null = null;
++    let activa = true;
++    let ultimo = 0;
++    async function comprobar() {
++      if (!activa || document.hidden || !estado.current.libre || pendiente ||
++          Date.now() - ultimo < 10000 || !navigator.onLine) return;
++      ultimo = Date.now();
++      const control = pendiente = new AbortController();
++      const limite = window.setTimeout(() => control.abort(), 9000);
++      try {
++        const nueva = await consultarPrueba(control.signal);
++        if (!nueva || !activa || !estado.current.libre || document.hidden ||
++            visto.current === nueva.version || window.speechSynthesis?.speaking ||
++            document.querySelector('dialog[open],#ajustes,input:focus,textarea:focus')) return;
++        visto.current = nueva.version;
++        estado.current.avisar(nueva);
++      } catch { /* Una comprobación automática fallida deja la página disponible. */ }
++      finally { window.clearTimeout(limite); pendiente = null; }
++    }
++    void comprobar();
++    document.addEventListener('visibilitychange', comprobar);
++    window.addEventListener('pageshow', comprobar);
++    window.addEventListener('online', comprobar);
++    const periodo = window.setInterval(comprobar, 30 * 60 * 1000);
++    return () => {
++      activa = false;
++      pendiente?.abort();
++      document.removeEventListener('visibilitychange', comprobar);
++      window.removeEventListener('pageshow', comprobar);
++      window.removeEventListener('online', comprobar);
++      window.clearInterval(periodo);
++    };
++  }, []);
++}
++
++type Fase = 'buscando' | 'disponible' | 'actual' | 'descargando' | 'fallo' | 'incompleta';
++
++export function VersionPrueba({ inicial, cerrar }: { inicial: Publicada | null; cerrar: () => void }) {
++  const [nueva, setNueva] = useState(inicial);
++  const [fase, cambiar] = useState<Fase>(inicial ? 'disponible' : 'buscando');
++  const [intento, repetir] = useState(0);
++  useEffect(() => {
++    if (fase !== 'buscando' && fase !== 'descargando') return;
++    const control = new AbortController();
++    const limite = window.setTimeout(() => control.abort(), 13000);
++    let activa = true;
++    async function hacer() {
++      try {
++        if (fase === 'descargando' && nueva) await abrirPrueba(nueva, control.signal);
++        else {
++          const remota = await consultarPrueba(control.signal);
++          if (!activa) return;
++          setNueva(remota);
++          cambiar(remota ? 'disponible' : 'actual');
++        }
++      } catch {
++        if (activa) cambiar(fase === 'descargando' ? 'incompleta' : 'fallo');
++      } finally { window.clearTimeout(limite); }
++    }
++    void hacer();
++    return () => { activa = false; window.clearTimeout(limite); control.abort(); };
++  }, [fase, intento, nueva]);
++
++  const textos: Record<Fase, string> = {
++    buscando: 'Buscando actualizaciones…',
++    disponible: 'Actualización disponible',
++    actual: 'Tienes la última versión',
++    descargando: 'Preparando la actualización…',
++    fallo: 'No se pudo comprobar la versión',
++    incompleta: 'No se pudo descargar la actualización',
++  };
++  const espera = fase === 'buscando' || fase === 'descargando';
++  return (
++    <div className="version-prueba">
++      <div className="simbolo-version"><Icon name={fase === 'actual' ? 'check' : 'refresh-cw'} /></div>
++      <strong role="status">{textos[fase]}</strong>
++      <p>Misal de pruebas · {version}</p>
++      {fase === 'disponible' && nueva && <p>Ya puedes pasar a la versión {nueva.version}. Se conservarán tus ajustes y marcadores.</p>}
++      {(fase === 'fallo' || fase === 'incompleta') && <p>Sigues en la versión {version}. Comprueba la conexión e inténtalo de nuevo.</p>}
++      {fase === 'actual' && <p>Te avisaremos cuando haya una nueva versión de la prueba.</p>}
++      {!espera && fase !== 'actual' && (
++        <button type="button" className="btn full principal" onClick={() => {
++          if (fase === 'disponible') cambiar('descargando');
++          else { repetir(i => i + 1); cambiar('buscando'); }
++        }}>{fase === 'disponible' ? 'Actualizar ahora' : 'Reintentar'}</button>
++      )}
++      <button type="button" className={'btn full' + (fase === 'actual' ? ' principal' : '')} onClick={cerrar}>
++        {fase === 'disponible' ? 'Más tarde' : espera ? 'Cancelar' : 'Cerrar ventana'}
++      </button>
++    </div>
++  );
++}
 diff --git a/react/src/ui/barras.tsx b/react/src/ui/barras.tsx
-index f1b05a6..98d9bca 100644
+index f1b05a6..724125f 100644
 --- a/react/src/ui/barras.tsx
 +++ b/react/src/ui/barras.tsx
 @@ -56,7 +56,7 @@ export function Cabecera({ title, back, panel, toggle, open }: HeaderProps) {
@@ -2382,20 +2929,22 @@ index f1b05a6..98d9bca 100644
          >
            <span>Aa</span>
          </button>
-@@ -69,10 +69,12 @@ export function Ajustes({
+@@ -69,10 +69,14 @@ export function Ajustes({
    prefs,
    change,
    advanced,
 +  calendario,
++  buscarVersion,
  }: {
    prefs: Prefs;
    change: Change;
    advanced: () => void;
 +  calendario: () => void;
++  buscarVersion: () => void;
  }) {
    const button = (
      label: string,
-@@ -124,16 +126,34 @@ export function Ajustes({
+@@ -124,16 +128,37 @@ export function Ajustes({
          {button('Misa de cada día', prefs.source === 'mcd', { source: 'mcd' }, { 'data-lf': 'mcd' })}
          {button('Ciudad Redonda', prefs.source === 'cr', { source: 'cr' }, { 'data-lf': 'cr' })}
        </div>
@@ -2425,12 +2974,27 @@ index f1b05a6..98d9bca 100644
        <button className="avanzado" onClick={advanced}>
          Interlineado y voz <span aria-hidden="true">›</span>
        </button>
++      <button type="button" className="avanzado buscar-version" onClick={buscarVersion} aria-haspopup="dialog">
++        Buscar actualizaciones <span aria-hidden="true">›</span>
++      </button>
        <small className="version-app">
 -        Versión {version}
 +        Misal Romano · Prueba {version}
          {import.meta.env.VITE_PREVIA === '1' ? ' · Prueba privada' : ''}
        </small>
      </div>
+diff --git a/react/src/ui/dialogos.tsx b/react/src/ui/dialogos.tsx
+index b80daed..c926542 100644
+--- a/react/src/ui/dialogos.tsx
++++ b/react/src/ui/dialogos.tsx
+@@ -15,6 +15,7 @@ import { BuscadorPrefacios } from './Prefacios';
+ import { Icon, Tool, Button, LinkRow } from './elementos';
+ 
+ const titles: Record<DialogName, string> = {
++  version: 'Actualizar el Misal',
+   more: 'Misal Romano',
+   copias: 'Copias de seguridad',
+   search: 'Buscar en el misal',
 diff --git a/react/src/ui/instalar.tsx b/react/src/ui/instalar.tsx
 index 3d483bc..339f609 100644
 --- a/react/src/ui/instalar.tsx
@@ -2527,3 +3091,49 @@ index 9c697a6..4607fa0 100644
        <h2 className="lh lh-lect">Durante la Misa</h2>
        <div className="list">
          {!!day && !diaLiturgico(date).sinMisa && (
+diff --git a/react/src/versionPrueba.ts b/react/src/versionPrueba.ts
+new file mode 100644
+index 0000000..6578f5d
+--- /dev/null
++++ b/react/src/versionPrueba.ts
+@@ -0,0 +1,40 @@
++import { version } from '../package.json';
++
++export type Publicada = { app: string; version: string; entrada: string };
++
++export function compararVersion(dato: Publicada) {
++  if (dato?.app !== 'misal-prueba-propio' || typeof dato.version !== 'string'
++    || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(dato.version)
++    || !/^assets\/index-[\w-]+\.js$/.test(dato.entrada)) throw Error('Publicación no válida');
++  const actual = version.split('.').map(Number);
++  const nueva = dato.version.split('.').map(Number);
++  for (let i = 0; i < 3; i++) {
++    if (nueva[i] !== actual[i]) return nueva[i] > actual[i] ? dato : null;
++  }
++  return null;
++}
++
++async function obtener(url: URL, signal: AbortSignal) {
++  const respuesta = await fetch(url, { signal, cache: 'no-store', credentials: 'omit', redirect: 'error' });
++  if (!respuesta.ok) throw Error('No se pudo consultar la prueba');
++  return respuesta;
++}
++
++export async function consultarPrueba(signal: AbortSignal) {
++  const url = new URL('./version.json', location.href);
++  url.searchParams.set('r', String(Date.now()));
++  return compararVersion(await (await obtener(url, signal)).json());
++}
++
++export async function abrirPrueba(nueva: Publicada, signal: AbortSignal) {
++  if (!compararVersion(nueva)) throw Error('La versión no es posterior');
++  const url = new URL(location.href);
++  url.searchParams.delete('actualizar');
++  url.searchParams.set('v', nueva.version);
++  // Comprueba que la página y el código están publicados antes de salir.
++  const html = await (await obtener(url, signal)).text();
++  if (!html.includes('./' + nueva.entrada)) throw Error('Publicación aún incompleta');
++  const recurso = await obtener(new URL(nueva.entrada, url), signal);
++  if (!(await recurso.arrayBuffer()).byteLength || signal.aborted) throw Error('Descarga incompleta');
++  location.replace(url.href);
++}

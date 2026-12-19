@@ -14,9 +14,13 @@ En **Aa → Propio de la misa** puedes mostrar u ocultar las dos antífonas y la
 
 La prueba necesita conexión para consultar los textos nuevos. No registra un servicio de instalación ni comparte sus preferencias con el Misal habitual.
 
-## Actualización del calendario · Prueba 0.5.0
+## Misal de pruebas 0.5.1
 
-En la portada, pulsa **Calendario litúrgico** debajo de **Lecturas de hoy** y **Preparar**. También puedes abrirlo desde **Aa → Calendario litúrgico** o tocando la fecha. Ahí verás hasta qué día llega el calendario de la CEE y cuándo se comprobó por última vez en este dispositivo. La cobertura indica las fechas del calendario, independientemente de las lecturas descargadas. En **Aa** aparece la versión de la prueba.
+**Aa → Buscar actualizaciones** abre la pantalla de versión. [Abrir directamente](https://aguillenpeche.github.io/MisalRomanoMovil/prueba-propio/?v=0.5.1&actualizar=1). La prueba comprueba la versión publicada al abrir la portada y al volver a ella desde el segundo plano. Si hay una edición posterior, permite actualizar o dejarlo para más tarde. Una edición anterior a la 0.5.1 necesita una primera recarga en Safari. Para publicar una nueva edición, aumenta la versión del paquete y publica también el archivo `version.json` generado en `dist`.
+
+## Actualización del calendario
+
+En la portada, pulsa **Calendario litúrgico** debajo de **Lecturas de hoy** y **Preparar**. También puedes abrirlo desde **Aa → Calendario litúrgico** o tocando la fecha. Ahí verás hasta qué día llega el calendario de la CEE y cuándo se comprobó por última vez en este dispositivo. La cobertura indica las fechas del calendario, independientemente de las lecturas descargadas. Las acciones para consultar las lecturas o las citas permanecen a la vista mientras se desplaza el calendario.
 
 La aplicación incluye la edición 2026–2027. Con conexión, comprueba el [índice de calendarios](https://github.com/Aguillenpeche/MisalRomanoMovil/tree/main/prueba-propio/cee) al abrirla y al volver a usarla, una vez al día. El botón **Actualizar calendario y lecturas** permite comprobarlo en el momento y actualizar también las lecturas. El calendario se guarda por separado de las lecturas diarias. El proveedor de las lecturas sigue eligiendo los textos por fecha.
 
