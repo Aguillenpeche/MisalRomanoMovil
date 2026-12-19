@@ -1,9 +1,39 @@
+diff --git a/react/pruebas/copias.test.mjs b/react/pruebas/copias.test.mjs
+index 5c6a87f..27ba809 100644
+--- a/react/pruebas/copias.test.mjs
++++ b/react/pruebas/copias.test.mjs
+@@ -66,7 +66,10 @@ test('Solo se restauran ajustes y destinos internos válidos, sin sustituir el l
+     marcas: [{ href: 'c03/misa', label: 'Lectura', snippet: 'Texto' }],
+     ultima: null,
+   };
+-  assert.deepEqual(validarMisal({ ...base, dias: 'dato externo' }), base);
++  // Las copias anteriores al interruptor mantienen la vista original de la prueba.
++  assert.deepEqual(validarMisal({ ...base, dias: 'dato externo' }), {
++    ...base, ajustes: { ...base.ajustes, mostrarPropio: true },
++  });
+   assert.throws(() =>
+     validarMisal({ ...base, marcas: [{ href: 'https://example.com', label: '', snippet: '' }] }),
+   );
+@@ -93,3 +96,13 @@ test('El calendario agrupa por día local y conserva todas las copias, incluso a
+   assert.equal(agruparPorFecha([]).size, 0);
+   assert.deepEqual(filas.map((f) => f.id), [1, 2, 3, 4]);
+ });
++
++test('El propio se puede ocultar y volver a mostrar al restaurar la copia', () => {
++  const copia = mostrarPropio => ({
++    ajustes: { theme: 'auto', align: 'justify', source: 'mcd', line: 1.62, scale: 1, rate: 1, voice: '', mostrarPropio },
++    preparacion: { day: '2026-12-19', pf: '', pe: '' },
++    marcas: [], ultima: null,
++  });
++  for (const activo of [true, false]) assert.deepEqual(validarMisal(copia(activo)), copia(activo));
++  for (const mal of [null, 1, 'false']) assert.throws(() => validarMisal(copia(mal)));
++});
 diff --git a/react/pruebas/propio.test.mjs b/react/pruebas/propio.test.mjs
 new file mode 100644
-index 0000000..fa36ebd
+index 0000000..0c21efd
 --- /dev/null
 +++ b/react/pruebas/propio.test.mjs
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,48 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import { readFileSync } from 'node:fs';
@@ -12,7 +42,7 @@ index 0000000..fa36ebd
 +  stdin: { contents: "export * from './src/guia.ts'; export * from './src/insertar.ts'; export * from './src/propio.ts'; export * from './src/calendario.ts';", resolveDir: process.cwd() },
 +  bundle: true, format: 'esm', write: false, define: { 'process.env.NODE_ENV': '"production"' }
 +});
-+const { insertar, contenido, texto, sabado, domingo, separar, partes, ordinario, diaLiturgico } =
++const { insertar, lugarEnOrdinario, contenido, texto, sabado, domingo, separar, partes, ordinario, diaLiturgico } =
 +  await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 +const libro=JSON.parse(readFileSync('src/generado/libro.json','utf8'));
 +const base=['c02','c03','c04','c05','c06'].flatMap(id=>contenido(libro.chapters[id]));
@@ -42,11 +72,48 @@ index 0000000..fa36ebd
 +    assert.equal(ficha.prefacios[0],'pf01/pf-adv2');
 +  }
 +});
++
++test('Cada antífona y oración devuelve al punto correspondiente del Ordinario', () => {
++  const ids = new Set(base.map(n => n[1].id).filter(Boolean));
++  for (const n of insertar(base, textos)) {
++    if (n[1].id) assert.ok(ids.has(lugarEnOrdinario(n[1].id)), n[1].id);
++  }
++  assert.equal(lugarEnOrdinario('texto-c02-h5'), 'c02-h5');
++  assert.equal(lugarEnOrdinario('ref-antifona-comunion'), 't-c05-38');
++  assert.equal(lugarEnOrdinario('t-c04-18'), 't-c04-18');
++});
+diff --git a/react/src/copiasMisal.js b/react/src/copiasMisal.js
+index 5c1e168..5ce4618 100644
+--- a/react/src/copiasMisal.js
++++ b/react/src/copiasMisal.js
+@@ -17,11 +17,12 @@ export function validarMisal(datos) {
+     );
+     return { href: p.href, label: p.label, snippet: p.snippet };
+   }
+-  const { theme, align, source, scale, line, rate, voice } = datos.ajustes;
++  const { theme, align, source, scale, line, rate, voice, mostrarPropio = true } = datos.ajustes;
+   comprobar(
+     ['auto', 'blanco', 'claro', 'noche'].includes(theme) &&
+       ['left', 'justify'].includes(align) &&
+       ['cr', 'mcd'].includes(source) &&
++      typeof mostrarPropio === 'boolean' &&
+       Number.isFinite(scale) &&
+       scale >= 0.88 &&
+       scale <= 1.56 &&
+@@ -40,7 +41,7 @@ export function validarMisal(datos) {
+   );
+   comprobar(Array.isArray(datos.marcas));
+   return {
+-    ajustes: { theme, align, source, scale, line, rate, voice },
++    ajustes: { theme, align, source, scale, line, rate, voice, mostrarPropio },
+     marcas: datos.marcas.map(posicion),
+     preparacion: { day, pf, pe },
+     ultima: datos.ultima === null ? null : posicion(datos.ultima),
 diff --git a/react/src/dias.ts b/react/src/dias.ts
-index ac6ba44..1a2fe23 100644
+index ac6ba44..778f0ac 100644
 --- a/react/src/dias.ts
 +++ b/react/src/dias.ts
-@@ -1,6 +1,8 @@
+@@ -1,9 +1,11 @@
  import { useCallback, useEffect, useRef, useState } from 'react';
 +import { sabado, domingo, cargar } from './propio';
 +import { leerDia } from './lecturasPrueba';
@@ -55,7 +122,11 @@ index ac6ba44..1a2fe23 100644
 +import { merge, chooseDay, resultadoLecturas } from './lectura/lecturas.js';
  import { keep, read, type Days, type Position, type Day } from './modelo';
  
- export function useDays(notify: (text: string) => void) {
+-export function useDays(notify: (text: string) => void) {
++export function useDays(notify: (text: string) => void, mostrarPropio: boolean) {
+   const [today, setToday] = useState<string>(now);
+   const [days, setDays] = useState<Days>(() => read('dias', {}));
+   const [loading, setLoading] = useState(false);
 @@ -16,17 +18,28 @@ export function useDays(notify: (text: string) => void) {
        const timeout = setTimeout(() => controller.abort(), 11000);
        setLoading(true);
@@ -93,29 +164,40 @@ index ac6ba44..1a2fe23 100644
            const stored = keep('dias', saved);
            setDays((current) => (JSON.stringify(saved) === JSON.stringify(current) ? current : saved));
            if (!stored) notify('No hay espacio para guardar las lecturas sin conexión.');
-@@ -52,7 +65,10 @@ export function useDays(notify: (text: string) => void) {
-       if (current !== today || Date.now() - updated.current > 15 * 60 * 1000) void refresh();
+@@ -64,6 +77,10 @@ export function useDays(notify: (text: string) => void) {
+       document.removeEventListener('visibilitychange', resume);
      };
-     const online = () => void refresh();
--    if (!updated.current) online();
-+    if (!updated.current) {
-+      online();
-+      for (const k of [sabado, domingo]) void cargar(k).catch(() => {});
-+    }
-     document.addEventListener('visibilitychange', resume);
-     window.addEventListener('online', online);
-     const interval = setInterval(resume, 60000);
+   }, [today, refresh]);
++  useEffect(() => {
++    if (!mostrarPropio) return;
++    for (const k of [sabado, domingo]) void cargar(k).catch(() => {});
++  }, [mostrarPropio]);
+   return { today, days, loading, refresh };
+ }
+ export function preferred(days: Days, date: string, source: string): Day | undefined {
 diff --git a/react/src/insertar.ts b/react/src/insertar.ts
 new file mode 100644
-index 0000000..6209308
+index 0000000..d58cd40
 --- /dev/null
 +++ b/react/src/insertar.ts
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,50 @@
 +import { partes, type Formulario } from './propio';
 +import type { Bloque } from './guia';
 +
 +function texto(id: string, clase: string, cuerpo: string): Bloque {
 +  return ['p',{ id, className: clase },[cuerpo]];
++}
++
++// Al ocultar el propio desde la guía, conservar el lugar del rito que se está leyendo.
++const ordinario: Record<string, string> = {
++  'antifona-entrada': 't-c02-0',
++  'c02-h5': 'c02-h5',
++  'sobre-ofrendas': 't-c04-18',
++  'antifona-comunion': 't-c05-38',
++  'c05-h5': 'c05-h5',
++};
++export function lugarEnOrdinario(id: string) {
++  return ordinario[id.replace(/^(texto|ref)-/, '')] ?? id;
 +}
 +
 +// Los ID del libro se mantienen para los marcadores, la voz y las respuestas.
@@ -210,18 +292,48 @@ index 0000000..58ea4a2
 +  return { titulo:limpio(d.day_title),lecturas };
 +}
 diff --git a/react/src/main.tsx b/react/src/main.tsx
-index 4152419..109e9b4 100644
+index 4152419..8fe5505 100644
 --- a/react/src/main.tsx
 +++ b/react/src/main.tsx
-@@ -6,6 +6,7 @@ import './react.css';
+@@ -6,8 +6,10 @@ import './react.css';
  import './copias.css';
  import './guiada.css';
  import './color-app.css';
 +import './propio.css';
  import { Guiada } from './ui/Guiada';
  import { referido } from './guia';
++import { lugarEnOrdinario } from './insertar';
  import { Copias } from './Copias.jsx';
-@@ -314,12 +315,6 @@ function App() {
+ import { copiasMisal } from './copiasMisal.js';
+ import { colores, fondoEfectivo, fondoGuardado } from './fondo';
+@@ -96,7 +98,7 @@ function App() {
+     setMessage(text);
+     if (text) timeout.current = window.setTimeout(() => setMessage(''), 3200);
+   }, []);
+-  const { today, days, loading, refresh } = useDays(notify);
++  const { today, days, loading, refresh } = useDays(notify, prefs.mostrarPropio);
+   const [prepared, setPrepared] = useState<Plan>(() =>
+     read('preparacion', { day: today, pf: '', pe: '' }),
+   );
+@@ -197,8 +199,15 @@ function App() {
+   }, [dialog, panel, voice.player]);
+   function change(values: Partial<Prefs>) {
+     const node = reading && nav.top();
+-    if (node) anchor.current = { node, top: node.getBoundingClientRect().top };
+-    if ('voice' in values || 'source' in values || 'rate' in values) voice.player.stop();
++    if (node) {
++      const id = guided && values.mostrarPropio === false ? lugarEnOrdinario(node.id) : node.id;
++      const destino = id === node.id ? node : document.getElementById(id);
++      const top = node === destino ? node.getBoundingClientRect().top :
++        (document.getElementById('barra')?.offsetHeight ?? 60) + 18;
++      if (destino) anchor.current = { node: destino, top };
++    }
++    if ('voice' in values || 'source' in values || 'rate' in values ||
++      (guided && 'mostrarPropio' in values)) voice.player.stop();
+     const settings = { ...prefs, ...values };
+     setPrefs(settings);
+     if (!keep('ajustes', settings)) notify('No se pudieron guardar los ajustes.');
+@@ -314,12 +323,6 @@ function App() {
          <Button action={() => open('copias')} icon="clock-3" style="indice-link abrir-copias">
            Copias de seguridad
          </Button>
@@ -234,7 +346,20 @@ index 4152419..109e9b4 100644
        </>
      );
    }
-@@ -411,7 +406,7 @@ function App() {
+@@ -347,6 +350,7 @@ function App() {
+       case 'calendar':
+         return (
+           <Mes
++            mostrarPropio={prefs.mostrarPropio}
+             message={message}
+             current={day}
+             today={today}
+@@ -407,15 +411,17 @@ function App() {
+         >
+           {key === 'index' ? (
+             <Portada
++              mostrarPropio={prefs.mostrarPropio}
+               today={today}
                subtitle={subtitle}
                liturgia={liturgia}
                open={open}
@@ -243,11 +368,24 @@ index 4152419..109e9b4 100644
                last={nav.last.current}
              />
            ) : guided ? (
+             <Guiada
++              mostrarPropio={prefs.mostrarPropio}
+               date={day}
+               today={today}
+               liturgia={liturgia}
 diff --git a/react/src/modelo.ts b/react/src/modelo.ts
-index 17d058a..11c17e6 100644
+index 17d058a..6979a29 100644
 --- a/react/src/modelo.ts
 +++ b/react/src/modelo.ts
-@@ -68,7 +68,7 @@ export function parseRoute(hash: string, today: string) {
+@@ -24,6 +24,7 @@ export type Prefs = {
+   voice: string;
+   rate: number;
+   source: 'cr' | 'mcd';
++  mostrarPropio: boolean;
+ };
+ export type DialogName =
+   | 'elegirPF'
+@@ -68,7 +69,7 @@ export function parseRoute(hash: string, today: string) {
    };
  }
  export type Route = ReturnType<typeof parseRoute>;
@@ -256,12 +394,20 @@ index 17d058a..11c17e6 100644
  export function read<T>(key: string, fallback: T): T {
    try {
      return JSON.parse(localStorage.getItem(prefix + key) ?? 'null') ?? fallback;
+@@ -100,6 +101,7 @@ export const defaults: Prefs = {
+   theme: 'auto',
+   align: 'justify',
+   source: defaultSource,
++  mostrarPropio: true,
+   scale: 1,
+   line: 1.62,
+   rate: 1,
 diff --git a/react/src/propio.css b/react/src/propio.css
 new file mode 100644
-index 0000000..13ed971
+index 0000000..02f5019
 --- /dev/null
 +++ b/react/src/propio.css
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,98 @@
 +.muestra-propio .sello-prueba {
 +  font:750 12px/1.2 var(--fu);
 +  color:var(--app);background:var(--tint);
@@ -313,9 +459,56 @@ index 0000000..13ed971
 +.momentos button.mom-propio:not(.btn,.tool,.iniciar-guia) { color:var(--app); background:var(--tint); font-weight:760; }
 +#p-guia .fuente-propio {display:grid;gap:6px;text-align:center;padding:1.5rem 0;font:540 12px/1.4 var(--fu);color:var(--soft);}
 +#p-guia .fuente-propio a {color:var(--app);font-weight:720;}
++
++#ajustes .interruptor-propio {
++  display:flex;
++  align-items:center;
++  justify-content:space-between;
++  gap:10px;
++  width:100%;
++  height:auto;
++  min-height:48px;
++  margin:-3px 0 15px;
++  padding:4px 3px;
++  text-align:left;
++  font:720 15px/1.26 var(--fu);
++  letter-spacing:-.018em;
++  color:var(--ink);
++}
++#ajustes .interruptor-propio:focus-visible { outline:2px solid var(--app); outline-offset:3px; }
++#ayuda-propio {
++  display:block;
++  margin-top:3px;
++  color:var(--soft);
++  font:540 13px/1.35 var(--fu);
++  letter-spacing:-.015em;
++}
++.pista-propio {
++  flex:none;
++  width:46px;
++  height:28px;
++  border-radius:20px;
++  padding:3px;
++  background:var(--soft);
++}
++.pista-propio::before {
++  content:"";
++  display:block;
++  height:22px;
++  width:22px;
++  border-radius:50%;
++  background:var(--card);
++  box-shadow:0 1px 3px #0002;
++}
++.interruptor-propio[aria-checked=true] .pista-propio { background:var(--app); }
++.interruptor-propio[aria-checked=true] .pista-propio::before { transform:translateX(18px); }
++@media (prefers-reduced-motion:no-preference) {
++  .pista-propio { transition:background-color .18s ease; }
++  .pista-propio::before { transition:transform .18s ease; }
++}
 diff --git a/react/src/propio.ts b/react/src/propio.ts
 new file mode 100644
-index 0000000..e3a5913
+index 0000000..bbb68ba
 --- /dev/null
 +++ b/react/src/propio.ts
 @@ -0,0 +1,130 @@
@@ -434,12 +627,12 @@ index 0000000..e3a5913
 +  peticiones.set(dia, nueva);
 +  return nueva;
 +}
-+export function usePropio(dia:string) {
++export function usePropio(dia: string, activo: boolean) {
 +  const [,refrescar] = useState(0);
 +  const [fallo, fallar] = useState('');
 +  const [intento, repetir] = useState(0);
-+  const datos = guardados.get(dia);
-+  const fuente = fuentes[dia];
++  const datos = activo ? guardados.get(dia) : undefined;
++  const fuente = activo ? fuentes[dia] : undefined;
 +  useEffect(() => {
 +    if (!fuente || datos) return;
 +    let visible = true;
@@ -447,10 +640,10 @@ index 0000000..e3a5913
 +      .catch(() => { if (visible) fallar(dia); });
 +    return () => { visible = false; };
 +  },[dia,datos,fuente,intento]);
-+  return { datos, fuente, error: fallo === dia && !datos, reintentar: () => { fallar(''); repetir(i => i+1); } };
++  return { datos, fuente, error: !!fuente && fallo === dia && !datos, reintentar: () => { fallar(''); repetir(i => i+1); } };
 +}
 diff --git a/react/src/ui/Guiada.tsx b/react/src/ui/Guiada.tsx
-index d224ae8..1171304 100644
+index d224ae8..62a104e 100644
 --- a/react/src/ui/Guiada.tsx
 +++ b/react/src/ui/Guiada.tsx
 @@ -9,6 +9,8 @@ import { scrollInto } from '../navegacion';
@@ -462,17 +655,34 @@ index d224ae8..1171304 100644
  
  // En la guía se reutilizan los textos del libro sin alterar el original.
  const [ritos, palabra, mesa, comunion, final] = ['c02', 'c03', 'c04', 'c05', 'c06'].map((id) =>
-@@ -157,6 +159,25 @@ export function Guiada({
+@@ -127,6 +129,7 @@ function Proclamacion({ dia, fecha, solo }: { dia: Day; fecha: string; solo: boo
+ 
+ type Vista = { solo: boolean; pf: string; pe: string; gloria: boolean; credo: boolean };
+ type Props = {
++  mostrarPropio: boolean;
+   date: string;
+   today: string;
+   liturgia: DiaLiturgico;
+@@ -143,6 +146,7 @@ type Props = {
+ type Selector = 'prefacio' | 'plegaria' | null;
+ 
+ export function Guiada({
++  mostrarPropio,
+   date,
+   today,
+   liturgia: dia,
+@@ -157,6 +161,26 @@ export function Guiada({
    close,
  }: Props) {
    const root = useRef<HTMLDivElement>(null);
-+  const formulario = usePropio(date);
++  const formulario = usePropio(date, mostrarPropio);
 +  // Si llega el formulario después de haber empezado a leer, no desplazar
 +  // el párrafo visible al insertar las oraciones anteriores.
 +  const objetivo = useRef<{ id: string; top: number } | null>(null);
 +  useLayoutEffect(() => {
 +    const padre = root.current;
 +    const punto = objetivo.current;
++    if (!formulario.fuente) objetivo.current = null;
 +    if (punto && formulario.datos) {
 +      const texto = document.getElementById(punto.id);
 +      if (texto && padre?.contains(texto)) window.scrollBy(0, texto.getBoundingClientRect().top - punto.top);
@@ -488,7 +698,7 @@ index d224ae8..1171304 100644
    const [dialog, elegir] = useState<Selector>(null);
    const [vista, setVista] = useState<Vista>(() => {
      const active = read<(Vista & { fecha: string; dia: string; plan: string }) | null>(
-@@ -228,16 +249,23 @@ export function Guiada({
+@@ -228,16 +252,23 @@ export function Guiada({
      else scrollInto(target);
    }, [vista, date, today, plan.pf, plan.pe]);
    const mostrar = (ns: Bloque[]) => textoMisa(ns, solo);
@@ -512,7 +722,7 @@ index d224ae8..1171304 100644
      ['prefacio', 'Prefacio'],
      ['santo', 'Santo'],
      ['plegaria', 'Plegaria eucarística'],
-@@ -247,9 +275,15 @@ export function Guiada({
+@@ -247,9 +278,15 @@ export function Guiada({
      ['c05-h2', 'Rito de la paz'],
      ['c05-h3', 'Cordero de Dios'],
      ['c05-h4', 'Comunión'],
@@ -528,7 +738,7 @@ index d224ae8..1171304 100644
      if (id === 'gloria' && !gloria) {
        cambiar({ gloria: true }, id);
        return;
-@@ -306,17 +340,38 @@ export function Guiada({
+@@ -306,17 +343,38 @@ export function Guiada({
      );
    return (
      <div ref={root} className={'guia-misa' + (solo ? ' respuestas' : '')}>
@@ -536,7 +746,7 @@ index d224ae8..1171304 100644
 +      <header className="ph" id="cabecera-propio">
          <div className="kk">{formatDate(date)}</div>
 -        <h1>{dia.titulo}</h1>
-+        <h1>{date===domingo?'IV Domingo de Adviento':dia.titulo}</h1>
++        <h1>{formulario.fuente && date === domingo ? 'IV Domingo de Adviento' : dia.titulo}</h1>
        </header>
 +      {formulario.fuente && (
 +        <div className="selector-propio">
@@ -571,7 +781,7 @@ index d224ae8..1171304 100644
        </section>
        <section id="lecturas" data-momento="">
          {titulo('02', 'Liturgia de la Palabra')}
-@@ -348,7 +403,7 @@ export function Guiada({
+@@ -348,7 +406,7 @@ export function Guiada({
        </section>
        <section id="ofertorio" data-momento="">
          {titulo('03', 'Liturgia eucarística')}
@@ -580,7 +790,7 @@ index d224ae8..1171304 100644
        </section>
        <section id="prefacio" data-momento="">
          {boton(
-@@ -373,7 +428,7 @@ export function Guiada({
+@@ -373,7 +431,7 @@ export function Guiada({
        </section>
        <section id="padrenuestro" data-momento="">
          {titulo('04', 'Rito de la Comunión')}
@@ -589,7 +799,7 @@ index d224ae8..1171304 100644
        </section>
        <section id="conclusion" data-momento="">
          {titulo('05', 'Rito de conclusión')}
-@@ -394,6 +449,10 @@ export function Guiada({
+@@ -394,6 +452,10 @@ export function Guiada({
        <a className="dar-gracias" href="#c07">
          Para dar gracias <Icon name="chevron-right" />
        </a>
@@ -600,7 +810,7 @@ index d224ae8..1171304 100644
        {createPortal(
          <div className="barra-guia">
            <button onClick={open} aria-label="Ir a un momento">
-@@ -455,7 +514,7 @@ export function Guiada({
+@@ -455,7 +517,7 @@ export function Guiada({
          <Dialogo name="momentos" close={cerrar}>
            <div className="momentos">
              {grupos.map(([id, nombre]) => (
@@ -610,7 +820,7 @@ index d224ae8..1171304 100644
                </button>
              ))}
 diff --git a/react/src/ui/Mes.tsx b/react/src/ui/Mes.tsx
-index a575750..d2e9280 100644
+index a575750..7261931 100644
 --- a/react/src/ui/Mes.tsx
 +++ b/react/src/ui/Mes.tsx
 @@ -1,6 +1,7 @@
@@ -621,26 +831,74 @@ index a575750..d2e9280 100644
  import { preferred } from '../dias';
  import type { Days } from '../modelo';
  import { Icon, Tool } from './elementos';
-@@ -182,6 +183,9 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
+@@ -10,6 +11,7 @@ type Props = {
+   today: string;
+   days: Days;
+   source: string;
++  mostrarPropio: boolean;
+   go: (path: string) => void;
+   refresh: (fecha: string) => void;
+   loading: boolean;
+@@ -26,7 +28,7 @@ function Muestra({ color }: { color: string }) {
+   );
+ }
+ 
+-export function Mes({ current, today, days, source, go, refresh, loading, message }: Props) {
++export function Mes({ current, today, days, source, mostrarPropio, go, refresh, loading, message }: Props) {
+   const [picked, setPicked] = useState(current);
+   const [consulted, setConsulted] = useState('');
+   const [agenda, setAgenda] = useState(false);
+@@ -182,6 +184,9 @@ export function Mes({ current, today, days, source, go, refresh, loading, messag
            )
          )}
        </div>
-+      {fuentes[picked] && <button className="iniciar-guia acceso-propio" onClick={()=>go('guia/'+picked+'--cabecera-propio')}>
++      {mostrarPropio && fuentes[picked] && <button className="iniciar-guia acceso-propio" onClick={()=>go('guia/'+picked+'--cabecera-propio')}>
 +        <Icon name="cross"/>Seguir la Santa Misa<Icon name="chevron-right"/>
 +      </button>}
        <div className="botones-mes">
          <button className="btn principal" onClick={() => go('lecturas/' + picked)}>
            <Icon name="book-open" />
 diff --git a/react/src/ui/barras.tsx b/react/src/ui/barras.tsx
-index f1b05a6..8c051c1 100644
+index f1b05a6..8d63dc0 100644
 --- a/react/src/ui/barras.tsx
 +++ b/react/src/ui/barras.tsx
-@@ -133,7 +133,7 @@ export function Ajustes({
+@@ -56,7 +56,7 @@ export function Cabecera({ title, back, panel, toggle, open }: HeaderProps) {
+           onClick={toggle}
+           aria-expanded={panel}
+           aria-controls="ajustes"
+-          aria-label="Tamaño de letra y fondo"
++          aria-label="Ajustes de lectura"
+         >
+           <span>Aa</span>
+         </button>
+@@ -124,6 +124,21 @@ export function Ajustes({
+         {button('Misa de cada día', prefs.source === 'mcd', { source: 'mcd' }, { 'data-lf': 'mcd' })}
+         {button('Ciudad Redonda', prefs.source === 'cr', { source: 'cr' }, { 'data-lf': 'cr' })}
+       </div>
++      <button
++        type="button"
++        className="interruptor-propio"
++        role="switch"
++        aria-checked={prefs.mostrarPropio}
++        aria-labelledby="nombre-propio"
++        aria-describedby="ayuda-propio"
++        onClick={() => change({ mostrarPropio: !prefs.mostrarPropio })}
++      >
++        <span>
++          <span id="nombre-propio">Propio de la misa</span>
++          <small id="ayuda-propio">Antífonas y oraciones del día</small>
++        </span>
++        <span className="pista-propio" aria-hidden="true" />
++      </button>
+       <p>Texto</p>
+       <div className="row">
+         {button('Justificado', prefs.align === 'justify', { align: 'justify' })}
+@@ -133,7 +148,7 @@ export function Ajustes({
          Interlineado y voz <span aria-hidden="true">›</span>
        </button>
        <small className="version-app">
 -        Versión {version}
-+        Prueba del propio de la misa · {version}
++        Misal Romano · Prueba {version}
          {import.meta.env.VITE_PREVIA === '1' ? ' · Prueba privada' : ''}
        </small>
      </div>
@@ -658,7 +916,7 @@ index 3d483bc..339f609 100644
      let vigente = true;
      const register = async () => {
 diff --git a/react/src/ui/paginas.tsx b/react/src/ui/paginas.tsx
-index 9c697a6..43ba7d7 100644
+index 9c697a6..89178e7 100644
 --- a/react/src/ui/paginas.tsx
 +++ b/react/src/ui/paginas.tsx
 @@ -11,6 +11,7 @@ import {
@@ -669,25 +927,43 @@ index 9c697a6..43ba7d7 100644
  import { referido } from '../guia';
  import { BuscadorPrefacios } from './Prefacios';
  import { psalm } from '../lectura/lecturas.js';
-@@ -101,6 +102,21 @@ export function Portada({
+@@ -34,6 +35,7 @@ function Vidriera({ color }: { color: string }) {
+ }
+ 
+ export function Portada({
++  mostrarPropio,
+   today,
+   subtitle,
+   liturgia,
+@@ -45,6 +47,7 @@ export function Portada({
+   subtitle: string;
+   liturgia: DiaLiturgico;
+   open: Open;
++  mostrarPropio: boolean;
+   installed: boolean;
+   last: Position | null;
+ }) {
+@@ -101,6 +104,23 @@ export function Portada({
            </button>
          </div>
        </section>
-+      <section className="muestra-propio" aria-label="Prueba de Adviento">
-+        <div className="cabecera-lista">
-+          <h2 className="lh">Propio de la misa</h2>
-+          <span className="sello-prueba">Prueba</span>
-+        </div>
-+        <div className="list">
-+          {[[sabado,'19','Sábado de Adviento','Misa de la mañana'],[domingo,'20','IV Domingo de Adviento','También el sábado por la tarde']].map(([d,n,t,nota])=>(
-+            <a key={d} className="row" href={'#'+referido(d,'cabecera-propio')}>
-+              <span className="fecha-muestra">{n}<small>dic</small></span>
-+              <span className="t">{t}<small>{nota}</small></span>
-+              <span className="ch" aria-hidden="true">›</span>
-+            </a>
-+          ))}
-+        </div>
-+      </section>
++      {mostrarPropio && (
++        <section className="muestra-propio" aria-label="Prueba de Adviento">
++          <div className="cabecera-lista">
++            <h2 className="lh">Propio de la misa</h2>
++            <span className="sello-prueba">Prueba</span>
++          </div>
++          <div className="list">
++            {[[sabado,'19','Sábado de Adviento','Misa de la mañana'],[domingo,'20','IV Domingo de Adviento','También el sábado por la tarde']].map(([d,n,t,nota])=>(
++              <a key={d} className="row" href={'#'+referido(d,'cabecera-propio')}>
++                <span className="fecha-muestra">{n}<small>dic</small></span>
++                <span className="t">{t}<small>{nota}</small></span>
++                <span className="ch" aria-hidden="true">›</span>
++              </a>
++            ))}
++          </div>
++        </section>
++      )}
        <div className="cabecera-lista">
          <h2 className="lh">La Misa, paso a paso</h2>
          <Tool label="Marcadores" icon="bookmark" action={() => open('saved')} />
